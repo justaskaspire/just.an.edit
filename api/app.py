@@ -22,8 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
-            # Database connections are short-lived; there is no persistent
-            # connection or worker to close at this stage.
+            runtime.close()
             app.state.runtime = None
 
     application = FastAPI(

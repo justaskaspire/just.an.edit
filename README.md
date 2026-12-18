@@ -69,3 +69,17 @@ Phase 1 is complete. Phase 2 implementation and automated tests are passing on `
 - ✅ Completed
 
 A phase is only marked complete after its implementation and tests are complete. See [TECHNICAL_BLUEPRINT.md](TECHNICAL_BLUEPRINT.md) for the detailed product and architecture plan.
+
+## Deployment configuration
+
+For the current combined FastAPI and Telegram polling process, deploy the
+`feature/telegram-integration` branch as a Python web application and start it
+with `python main.py`.
+
+Configure these environment variables in the hosting dashboard (never commit
+their values):
+
+- `BOT_TOKEN`: Telegram bot token.
+- `OWNER_TELEGRAM_ID`: numeric Telegram user ID authorized to use the bot.
+
+The host must expose the configured FastAPI port and keep the process running.

@@ -1,6 +1,7 @@
 """FastAPI application factory and shared process lifecycle."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
@@ -12,6 +13,8 @@ from bot.dispatcher import create_dispatcher
 from core.config import Settings, get_settings
 from core.runtime import Runtime
 
+logger = logging.getLogger(__name__)
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create the API and optionally run Telegram polling in the same process."""
@@ -22,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         runtime.initialize()
         app.state.runtime = runtime
+        app.state.telegram_status = "disabled"
         polling_task: asyncio.Task[None] | None = None
 
         try:
@@ -29,15 +33,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # Fail closed: never run a bot without a configured owner ID.
                 dispatcher = create_dispatcher(resolved_settings)
                 bot = Bot(token=resolved_settings.bot_token)
-                polling_task = asyncio.create_task(
-                    dispatcher.start_polling(
+                app.state.telegram_status = "starting"
+
+                async def run_polling() -> None:
+                    app.state.telegram_status = "running"
+                    await dispatcher.start_polling(
                         bot,
                         handle_signals=False,
                         close_bot_session=True,
-                    ),
+                    )
+
+                polling_task = asyncio.create_task(
+                    run_polling(),
                     name="telegram-polling",
                 )
-                # Let polling enter its startup path before serving requests.
+
+                def observe_polling(task: asyncio.Task[None]) -> None:
+                    if task.cancelled():
+                        app.state.telegram_status = "stopped"
+                        return
+                    error = task.exception()
+                    if error is not None:
+                        app.state.telegram_status = (
+                            f"error:{type(error).__name__}"
+                        )
+                        logger.error(
+                            "Telegram polling task stopped unexpectedly",
+                            exc_info=(type(error), error, error.__traceback__),
+                        )
+                    else:
+                        app.state.telegram_status = "stopped"
+
+                polling_task.add_done_callback(observe_polling)
+                # Allow the polling coroutine to enter its startup path.
                 await asyncio.sleep(0)
 
             yield

@@ -45,14 +45,14 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 1 — Foundation**  
-**Overall progress: 0 of 10 phases completed**  
-The repository scaffold, configuration, domain models, SQLite persistence, shared runtime initialization, and FastAPI health endpoint are implemented. Tests have been written but have not yet been executed. Telegram polling and full integration validation remain pending.
+**Current phase: 2 — Telegram Integration**  
+**Overall progress: 1 of 10 phases completed**  
+Phase 1 is implemented and its GitHub Actions test run passed. Phase 2 is underway on `feature/telegram-integration`: owner-only authorization, private bot commands, media-intake acknowledgements, and shared API/bot lifecycle wiring are in place. The new Phase 2 tests are awaiting CI validation.
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
-| 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | 🟡 In progress — core backend setup is in place; tests and final validation are pending |
-| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ⚪ Not started |
+| 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Completed — implementation and GitHub Actions tests passed |
+| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | 🟡 In progress — owner-only handlers and polling lifecycle added; CI validation pending |
 | 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | ⚪ Not started |
 | 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Not started |
 | 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | ⚪ Not started |

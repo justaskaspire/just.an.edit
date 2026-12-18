@@ -47,11 +47,11 @@ This is the intended architecture, not a claim that these components have alread
 
 **Current phase: 1 — Foundation**  
 **Overall progress: 0 of 10 phases completed**  
-The product direction and roadmap are documented. Application implementation has not started.
+The repository scaffold, configuration, domain models, SQLite persistence, shared runtime initialization, and FastAPI health endpoint are implemented. Tests have been written but have not yet been executed. Telegram polling and full integration validation remain pending.
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
-| 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | 🟡 In progress |
+| 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | 🟡 In progress — core backend setup is in place; tests and final validation are pending |
 | 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ⚪ Not started |
 | 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | ⚪ Not started |
 | 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Not started |

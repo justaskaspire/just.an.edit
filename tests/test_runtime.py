@@ -29,4 +29,4 @@ def test_health_endpoint_reports_ok_after_startup(tmp_path):
         response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "telegram": "disabled"}

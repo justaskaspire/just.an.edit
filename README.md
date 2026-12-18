@@ -52,7 +52,7 @@ Phase 1 is implemented and its GitHub Actions test run passed. Phase 2 is underw
 | # | Phase | What it covers | Status |
 |---|---|---|---|
 | 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Completed — implementation and GitHub Actions tests passed |
-| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | 🟡 In progress — owner-only handlers and polling lifecycle added; CI validation pending |
+| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | 🟡 In progress — owner-only handlers, polling-task failure monitoring, and Telegram health status added; latest changes awaiting CI validation |
 | 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | ⚪ Not started |
 | 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Not started |
 | 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | ⚪ Not started |

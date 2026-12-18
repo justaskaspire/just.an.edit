@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     owner_telegram_id: int | None = None
     app_env: str = "development"
     log_level: str = "INFO"
+    api_host: str = "0.0.0.0"
+    api_port: int = Field(default=8000, ge=1, le=65535)
     data_dir: Path = Path("data")
     database_path: Path = Path("data/just_an_edit.sqlite3")
 

@@ -1,3 +1,4 @@
+import sqlite3
 from uuid import uuid4
 
 import pytest
@@ -98,7 +99,7 @@ def test_revision_round_trip_and_unique_revision_number(database):
     database.save_revision(revision)
 
     assert database.list_revisions(project.id) == [revision]
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         database.save_revision(
             ProjectRevision(
                 project_id=project.id,
@@ -117,5 +118,5 @@ def test_foreign_keys_prevent_orphan_media(database):
         size_bytes=200,
     )
 
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         database.save_media_asset(asset)

@@ -120,3 +120,16 @@ def test_foreign_keys_prevent_orphan_media(database):
 
     with pytest.raises(sqlite3.IntegrityError):
         database.save_media_asset(asset)
+
+
+
+def test_in_memory_database_persists_across_repository_connections():
+    db = Database(":memory:")
+    project = Project(title="In-memory project")
+
+    db.initialize()
+    db.save_project(project)
+
+    assert db.get_project(project.id) == project
+
+    db.close()

@@ -23,3 +23,7 @@ class Runtime:
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)
         Path(self.settings.database_path).parent.mkdir(parents=True, exist_ok=True)
         self.database.initialize()
+
+    def close(self) -> None:
+        """Release runtime resources during application shutdown."""
+        self.database.close()

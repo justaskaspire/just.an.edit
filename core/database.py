@@ -4,7 +4,6 @@ Media bytes are deliberately stored outside SQLite. This module stores only
 metadata and structured project state.
 """
 
-import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path

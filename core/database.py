@@ -1,0 +1,190 @@
+"""SQLite persistence for project and editing state.
+
+Media bytes are deliberately stored outside SQLite. This module stores only
+metadata and structured project state.
+"""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+from uuid import UUID
+
+from core.models import MediaAsset, Project, ProjectRevision, RenderJob, Timeline
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS media_assets (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_media_assets_project ON media_assets(project_id);
+
+CREATE TABLE IF NOT EXISTS timelines (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS render_jobs (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_render_jobs_project ON render_jobs(project_id);
+
+CREATE TABLE IF NOT EXISTS project_revisions (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    revision_number INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    UNIQUE(project_id, revision_number)
+);
+CREATE INDEX IF NOT EXISTS idx_revisions_project ON project_revisions(project_id);
+"""
+
+
+class Database:
+    """Small synchronous SQLite repository for the initial single-process app."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        if str(self.path) != ":memory:":
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(str(self.path), timeout=10)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def initialize(self) -> None:
+        with self._connection() as connection:
+            connection.executescript(SCHEMA)
+
+    def save_project(self, project: Project) -> None:
+        payload = project.model_dump(mode="json")
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO projects (id, title, status, created_at, updated_at)
+                   VALUES (:id, :title, :status, :created_at, :updated_at)
+                   ON CONFLICT(id) DO UPDATE SET
+                     title=excluded.title, status=excluded.status,
+                     updated_at=excluded.updated_at""",
+                payload,
+            )
+
+    def get_project(self, project_id: UUID) -> Project | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM projects WHERE id = ?", (str(project_id),)
+            ).fetchone()
+        if row is None:
+            return None
+        return Project.model_validate(dict(row))
+
+    def save_media_asset(self, asset: MediaAsset) -> None:
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO media_assets (id, project_id, payload, created_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET payload=excluded.payload""",
+                (
+                    str(asset.id),
+                    str(asset.project_id),
+                    asset.model_dump_json(),
+                    asset.created_at.isoformat(),
+                ),
+            )
+
+    def list_media_assets(self, project_id: UUID) -> list[MediaAsset]:
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT payload FROM media_assets WHERE project_id = ? ORDER BY created_at",
+                (str(project_id),),
+            ).fetchall()
+        return [MediaAsset.model_validate_json(row["payload"]) for row in rows]
+
+    def save_timeline(self, timeline: Timeline) -> None:
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO timelines (id, project_id, payload) VALUES (?, ?, ?)
+                   ON CONFLICT(project_id) DO UPDATE SET
+                     id=excluded.id, payload=excluded.payload""",
+                (str(timeline.id), str(timeline.project_id), timeline.model_dump_json()),
+            )
+
+    def get_timeline(self, project_id: UUID) -> Timeline | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT payload FROM timelines WHERE project_id = ?",
+                (str(project_id),),
+            ).fetchone()
+        if row is None:
+            return None
+        return Timeline.model_validate_json(row["payload"])
+
+    def save_render_job(self, job: RenderJob) -> None:
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO render_jobs (id, project_id, status, created_at, payload)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     status=excluded.status, payload=excluded.payload""",
+                (
+                    str(job.id), str(job.project_id), str(job.status),
+                    job.created_at.isoformat(), job.model_dump_json(),
+                ),
+            )
+
+    def get_render_job(self, job_id: UUID) -> RenderJob | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT payload FROM render_jobs WHERE id = ?", (str(job_id),)
+            ).fetchone()
+        if row is None:
+            return None
+        return RenderJob.model_validate_json(row["payload"])
+
+    def save_revision(self, revision: ProjectRevision) -> None:
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO project_revisions
+                   (id, project_id, revision_number, created_at, payload)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    str(revision.id), str(revision.project_id), revision.revision_number,
+                    revision.created_at.isoformat(), revision.model_dump_json(),
+                ),
+            )
+
+    def list_revisions(self, project_id: UUID) -> list[ProjectRevision]:
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT payload FROM project_revisions WHERE project_id = ?
+                   ORDER BY revision_number""",
+                (str(project_id),),
+            ).fetchall()
+        return [ProjectRevision.model_validate_json(row["payload"]) for row in rows]

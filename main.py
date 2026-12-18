@@ -1,14 +1,20 @@
-"""Initial application entry point placeholder.
+"""Application entry point for the HTTP API.
 
-The bot polling and HTTP server lifecycle will be wired together after
-hosting and process-lifecycle constraints are tested.
+Telegram polling will be attached to this shared process in Phase 2.
 """
+
+import uvicorn
+
+from core.config import get_settings
 
 
 def main() -> None:
-    raise SystemExit(
-        "just.an.edit foundation scaffold is in place; application startup "
-        "will be implemented in the next foundation step."
+    settings = get_settings()
+    uvicorn.run(
+        "api.app:app",
+        host=settings.api_host,
+        port=settings.api_port,
+        log_level=settings.log_level.lower(),
     )
 
 

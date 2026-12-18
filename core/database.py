@@ -62,12 +62,31 @@ class Database:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
+        self._is_memory = str(path) == ":memory:"
+        self._database_target = (
+            f"file:just_an_edit_{id(self)}?mode=memory&cache=shared"
+            if self._is_memory
+            else str(self.path)
+        )
+        # Keep one connection alive so a shared in-memory database survives
+        # the short-lived connections opened by each repository operation.
+        self._anchor = (
+            sqlite3.connect(self._database_target, uri=True, timeout=10)
+            if self._is_memory
+            else None
+        )
+        if self._anchor is not None:
+            self._anchor.execute("PRAGMA foreign_keys = ON")
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        if str(self.path) != ":memory:":
+        if not self._is_memory:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(str(self.path), timeout=10)
+        connection = sqlite3.connect(
+            self._database_target,
+            uri=self._is_memory,
+            timeout=10,
+        )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         try:
@@ -78,6 +97,12 @@ class Database:
             raise
         finally:
             connection.close()
+
+    def close(self) -> None:
+        """Release the anchor connection used by an in-memory database."""
+        if self._anchor is not None:
+            self._anchor.close()
+            self._anchor = None
 
     def initialize(self) -> None:
         with self._connection() as connection:

@@ -45,15 +45,15 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 2 — Telegram Integration**  
-**Overall progress: 1 of 10 phases completed**  
-Phase 1 is complete. Phase 2 implementation and automated tests are passing on `feature/telegram-integration`. Live Telegram verification remains pending because deployment credentials and a running host environment have not yet been configured.
+**Current phase: 3 — Project Manager**  
+**Overall progress: 2 of 10 phases completed**  
+Phases 1 and 2 are complete. Phase 2 was verified in the live Bothosting deployment: the private Telegram bot starts and responds to `/start`. Phase 3 implementation is now underway on `feature/project-manager`.
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
 | 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Completed — implementation and GitHub Actions tests passed |
-| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | 🟡 In progress — implementation and CI tests pass; live Telegram/host verification remains pending |
-| 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | ⚪ Not started |
+| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ✅ Completed — deployed on Bothosting; live `/start` response verified |
+| 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | 🟡 In progress — implementation branch created; project/media persistence work starting |
 | 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Not started |
 | 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | ⚪ Not started |
 | 6 | Audio & Captions | Handle original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | ⚪ Not started |
@@ -73,7 +73,7 @@ A phase is only marked complete after its implementation and tests are complete.
 ## Deployment configuration
 
 For the current combined FastAPI and Telegram polling process, deploy the
-`feature/telegram-integration` branch as a Python web application and start it
+`feature/project-manager` branch as a Python web application and start it
 with `python main.py`.
 
 Configure these environment variables in the hosting dashboard (never commit

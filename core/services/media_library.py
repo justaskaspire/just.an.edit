@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from typing import BinaryIO
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from core.database import Database
 from core.models import MediaAsset, MediaKind, Project, ProjectRevision, ProjectStatus, Timeline
@@ -16,7 +16,7 @@ class MediaLibrary:
 
     def add_media(
         self,
-        project_id,
+        project_id: UUID,
         source: BinaryIO,
         *,
         original_filename: str,
@@ -52,7 +52,7 @@ class MediaLibrary:
         return asset
 
 
-    def duplicate_project(self, project_id, *, title: str | None = None) -> Project:
+    def duplicate_project(self, project_id: UUID, *, title: str | None = None) -> Project:
         """Clone a project, copying media into independent files and remapping clips."""
         source_project = self.database.get_project(project_id)
         if source_project is None or source_project.status != ProjectStatus.ACTIVE:
@@ -63,7 +63,7 @@ class MediaLibrary:
             raise ValueError("Source project has no timeline")
 
         new_project = Project(
-            title=(title or f"{source_project.title} copy"),
+            title=(title if title is not None else f"{source_project.title} copy"),
             folder_id=source_project.folder_id,
         )
         asset_id_map = {}
@@ -84,7 +84,7 @@ class MediaLibrary:
                     "storage_key": storage_key,
                     "size_bytes": size_bytes,
                 })
-                asset_id_map[asset.id] = cloned_asset.id
+                asset_id_map[str(asset.id)] = str(cloned_asset.id)
                 new_assets.append(cloned_asset)
 
             timeline_data = source_timeline.model_dump(mode="json")
@@ -112,7 +112,7 @@ class MediaLibrary:
             raise
         return new_project
 
-    def list_media(self, project_id) -> list[MediaAsset]:
+    def list_media(self, project_id: UUID) -> list[MediaAsset]:
         if self.database.get_project(project_id) is None:
             raise ValueError("Project does not exist")
         return self.database.list_media_assets(project_id)

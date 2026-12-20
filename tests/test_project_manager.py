@@ -85,3 +85,37 @@ def test_restore_revision_restores_timeline_as_new_revision(manager):
 def test_restore_missing_revision_raises(manager):
     with pytest.raises(ValueError, match="Revision does not exist"):
         manager.restore_revision(uuid4(), 1)
+
+
+def test_create_and_list_project_folders(manager):
+    first = manager.create_folder("Travel")
+    second = manager.create_folder("Family")
+
+    assert {folder.id for folder in manager.list_folders()} == {first.id, second.id}
+    assert [folder.name for folder in manager.list_folders()] == ["Family", "Travel"]
+
+
+def test_create_folder_rejects_blank_name(manager):
+    with pytest.raises(ValueError, match="Folder name cannot be empty"):
+        manager.create_folder("   ")
+
+
+def test_move_project_to_folder_and_back_to_unfiled(manager):
+    project = manager.create_project("Trip")
+    folder = manager.create_folder("Travel")
+
+    moved = manager.move_project(project.id, folder.id)
+    assert moved is not None
+    assert moved.folder_id == folder.id
+    assert manager.get_project(project.id).folder_id == folder.id
+
+    unfiled = manager.move_project(project.id, None)
+    assert unfiled is not None
+    assert unfiled.folder_id is None
+
+
+def test_move_project_rejects_unknown_folder(manager):
+    project = manager.create_project("Trip")
+
+    with pytest.raises(ValueError, match="Folder does not exist"):
+        manager.move_project(project.id, uuid4())

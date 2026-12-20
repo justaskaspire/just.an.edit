@@ -22,15 +22,14 @@ class ProjectManager:
     def create_project(self, title: str) -> Project:
         project = Project(title=title)
         timeline = Timeline(project_id=project.id)
-        self.database.save_project(project)
-        self.database.save_timeline(timeline)
-        self.database.save_revision(
-            ProjectRevision(
-                project_id=project.id,
-                revision_number=1,
-                timeline_snapshot=timeline.model_dump(mode="json"),
-                note="Project created",
-            )
+        initial_revision = ProjectRevision(
+            project_id=project.id,
+            revision_number=1,
+            timeline_snapshot=timeline.model_dump(mode="json"),
+            note="Project created",
+        )
+        self.database.save_project_bundle(
+            project, timeline, [], initial_revision
         )
         return project
 

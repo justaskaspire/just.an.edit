@@ -72,8 +72,8 @@ A phase is only marked complete after its implementation and tests are complete.
 
 ## Deployment configuration
 
-For the current combined FastAPI and Telegram polling process, deploy the
-`feature/project-manager` branch as a Python web application and start it
+For the current combined FastAPI and Telegram polling process, keep the currently verified deployment on
+`feature/telegram-integration` until the Phase 3 branch passes CI and is ready for a controlled deployment as a Python web application and start it
 with `python main.py`.
 
 Configure these environment variables in the hosting dashboard (never commit

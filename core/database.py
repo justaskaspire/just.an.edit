@@ -10,16 +10,23 @@ from pathlib import Path
 from typing import Iterator
 from uuid import UUID
 
-from core.models import MediaAsset, Project, ProjectRevision, RenderJob, Timeline
+from core.models import MediaAsset, Project, ProjectFolder, ProjectRevision, RenderJob, Timeline
 
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS project_folders (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     status TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    folder_id TEXT REFERENCES project_folders(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS media_assets (
@@ -107,16 +114,43 @@ class Database:
     def initialize(self) -> None:
         with self._connection() as connection:
             connection.executescript(SCHEMA)
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(projects)")}
+            if "folder_id" not in columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN folder_id TEXT REFERENCES project_folders(id) ON DELETE SET NULL")
+
+
+    def save_project_folder(self, folder: ProjectFolder) -> None:
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO project_folders (id, name, created_at) VALUES (?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET name=excluded.name""",
+                (str(folder.id), folder.name, folder.created_at.isoformat()),
+            )
+
+    def list_project_folders(self) -> list[ProjectFolder]:
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT id, name, created_at FROM project_folders ORDER BY name COLLATE NOCASE"
+            ).fetchall()
+        return [ProjectFolder.model_validate(dict(row)) for row in rows]
+
+    def get_project_folder(self, folder_id: UUID) -> ProjectFolder | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT id, name, created_at FROM project_folders WHERE id = ?",
+                (str(folder_id),),
+            ).fetchone()
+        return ProjectFolder.model_validate(dict(row)) if row else None
 
     def save_project(self, project: Project) -> None:
         payload = project.model_dump(mode="json")
         with self._connection() as connection:
             connection.execute(
-                """INSERT INTO projects (id, title, status, created_at, updated_at)
-                   VALUES (:id, :title, :status, :created_at, :updated_at)
+                """INSERT INTO projects (id, title, status, created_at, updated_at, folder_id)
+                   VALUES (:id, :title, :status, :created_at, :updated_at, :folder_id)
                    ON CONFLICT(id) DO UPDATE SET
                      title=excluded.title, status=excluded.status,
-                     updated_at=excluded.updated_at""",
+                     updated_at=excluded.updated_at, folder_id=excluded.folder_id""",
                 payload,
             )
 

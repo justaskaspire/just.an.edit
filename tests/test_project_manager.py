@@ -49,3 +49,39 @@ def test_archive_project_updates_status(manager):
 
     assert archived is not None
     assert archived.status == ProjectStatus.ARCHIVED
+
+
+def test_autosave_creates_revision_and_updates_timeline(manager):
+    from core.models import Timeline
+
+    project = manager.create_project("Autosave")
+    timeline = Timeline(project_id=project.id, frame_rate=24, duration_seconds=12)
+
+    revision = manager.autosave_timeline(timeline)
+
+    assert revision.revision_number == 2
+    assert revision.note == "Autosaved timeline"
+    assert manager.database.get_timeline(project.id) == timeline
+    assert manager.database.get_revision(project.id, 2) == revision
+
+
+def test_restore_revision_restores_timeline_as_new_revision(manager):
+    from core.models import Timeline
+
+    project = manager.create_project("Recovery")
+    changed = Timeline(project_id=project.id, frame_rate=60, duration_seconds=25)
+    manager.autosave_timeline(changed)
+
+    restored = manager.restore_revision(project.id, 1)
+
+    assert restored.frame_rate == 30
+    assert restored.duration_seconds == 0
+    assert manager.database.get_timeline(project.id) == restored
+    revisions = manager.database.list_revisions(project.id)
+    assert [item.revision_number for item in revisions] == [1, 2, 3]
+    assert revisions[-1].note == "Restored revision 1"
+
+
+def test_restore_missing_revision_raises(manager):
+    with pytest.raises(ValueError, match="Revision does not exist"):
+        manager.restore_revision(uuid4(), 1)

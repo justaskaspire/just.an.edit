@@ -53,8 +53,15 @@ class RenderStatus(StrEnum):
     FAILED = "failed"
 
 
+class ProjectFolder(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    name: str = Field(min_length=1, max_length=100)
+    created_at: AwareDatetime = Field(default_factory=utc_now)
+
+
 class Project(DomainModel):
     id: UUID = Field(default_factory=uuid4)
+    folder_id: UUID | None = None
     title: str = Field(min_length=1, max_length=160)
     status: ProjectStatus = ProjectStatus.ACTIVE
     created_at: AwareDatetime = Field(default_factory=utc_now)

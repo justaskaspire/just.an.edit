@@ -132,7 +132,7 @@ class Database:
     def list_projects(self, *, include_archived: bool = True) -> list[Project]:
         """Return projects ordered by most recently updated first."""
         query = "SELECT * FROM projects"
-        parameters: tuple[()] | tuple[str] = ()
+        parameters: tuple[str, ...] = ()
         if not include_archived:
             query += " WHERE status = ?"
             parameters = ("active",)
@@ -215,6 +215,65 @@ class Database:
                     revision.created_at.isoformat(), revision.model_dump_json(),
                 ),
             )
+
+
+    def save_timeline_revision(
+        self, timeline: Timeline, *, note: str | None = None
+    ) -> ProjectRevision:
+        """Atomically persist a timeline autosave and its revision snapshot."""
+        from core.models.entities import utc_now
+
+        with self._connection() as connection:
+            project_row = connection.execute(
+                "SELECT id FROM projects WHERE id = ?", (str(timeline.project_id),)
+            ).fetchone()
+            if project_row is None:
+                raise ValueError("Project does not exist")
+
+            row = connection.execute(
+                "SELECT COALESCE(MAX(revision_number), 0) AS latest "
+                "FROM project_revisions WHERE project_id = ?",
+                (str(timeline.project_id),),
+            ).fetchone()
+            revision = ProjectRevision(
+                project_id=timeline.project_id,
+                revision_number=int(row["latest"]) + 1,
+                timeline_snapshot=timeline.model_dump(mode="json"),
+                note=note or "Autosaved timeline",
+            )
+            connection.execute(
+                """INSERT INTO timelines (id, project_id, payload) VALUES (?, ?, ?)
+                   ON CONFLICT(project_id) DO UPDATE SET
+                     id=excluded.id, payload=excluded.payload""",
+                (str(timeline.id), str(timeline.project_id), timeline.model_dump_json()),
+            )
+            connection.execute(
+                """INSERT INTO project_revisions
+                   (id, project_id, revision_number, created_at, payload)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    str(revision.id), str(revision.project_id), revision.revision_number,
+                    revision.created_at.isoformat(), revision.model_dump_json(),
+                ),
+            )
+            connection.execute(
+                "UPDATE projects SET updated_at = ? WHERE id = ?",
+                (utc_now().isoformat(), str(timeline.project_id)),
+            )
+        return revision
+
+    def get_revision(
+        self, project_id: UUID, revision_number: int
+    ) -> ProjectRevision | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                """SELECT payload FROM project_revisions
+                   WHERE project_id = ? AND revision_number = ?""",
+                (str(project_id), revision_number),
+            ).fetchone()
+        if row is None:
+            return None
+        return ProjectRevision.model_validate_json(row["payload"])
 
     def list_revisions(self, project_id: UUID) -> list[ProjectRevision]:
         with self._connection() as connection:

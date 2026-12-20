@@ -60,6 +60,18 @@ class MediaStorage:
             raise
         return relative.as_posix(), total
 
+    def copy_to_project(
+        self, storage_key: str, project_id: UUID, *, original_filename: str
+    ) -> tuple[str, int]:
+        """Copy an existing asset into a new project's independent storage area."""
+        source_path = self._resolve(storage_key)
+        if not source_path.is_file():
+            raise MediaStorageError("Source media file does not exist")
+        with source_path.open("rb") as source:
+            return self.save_stream(
+                project_id, source, original_filename=original_filename
+            )
+
     def resolve(self, storage_key: str) -> Path:
         """Resolve a stored key while rejecting traversal and absolute paths."""
         return self._resolve(storage_key)

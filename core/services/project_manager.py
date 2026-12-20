@@ -5,6 +5,7 @@ from uuid import UUID
 from core.database import Database
 from core.models import (
     Project,
+    ProjectFolder,
     ProjectRevision,
     ProjectStatus,
     Timeline,
@@ -44,6 +45,33 @@ class ProjectManager:
         if project is None:
             return None
         project.status = ProjectStatus.ARCHIVED
+        project.updated_at = utc_now()
+        self.database.save_project(project)
+        return project
+
+
+    def create_folder(self, name: str) -> ProjectFolder:
+        """Create a named folder for organizing projects."""
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Folder name cannot be empty")
+        folder = ProjectFolder(name=clean_name)
+        self.database.save_project_folder(folder)
+        return folder
+
+    def list_folders(self) -> list[ProjectFolder]:
+        return self.database.list_project_folders()
+
+    def move_project(
+        self, project_id: UUID, folder_id: UUID | None
+    ) -> Project | None:
+        """Move a project to a folder, or to the unfiled collection."""
+        project = self.database.get_project(project_id)
+        if project is None:
+            return None
+        if folder_id is not None and self.database.get_project_folder(folder_id) is None:
+            raise ValueError("Folder does not exist")
+        project.folder_id = folder_id
         project.updated_at = utc_now()
         self.database.save_project(project)
         return project

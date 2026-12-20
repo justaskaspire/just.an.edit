@@ -80,3 +80,88 @@ def test_add_media_strips_client_path_from_filename(library):
     )
 
     assert asset.original_filename == "name.png"
+
+
+def test_duplicate_project_copies_media_and_remaps_timeline_assets(library):
+    from core.models import Clip, Project, Timeline, Track, TrackKind
+
+    database, media = library
+    project = Project(title="Original")
+    database.save_project(project)
+    asset = media.add_media(
+        project.id,
+        BytesIO(b"original-video"),
+        original_filename="scene.mp4",
+        kind=MediaKind.VIDEO,
+    )
+    timeline = Timeline(
+        project_id=project.id,
+        tracks=[
+            Track(
+                name="Video",
+                kind=TrackKind.VIDEO,
+                clips=[
+                    Clip(
+                        asset_id=asset.id,
+                        timeline_start=0,
+                        source_in=0,
+                        source_out=4,
+                    )
+                ],
+            )
+        ],
+    )
+    database.save_timeline(timeline)
+
+    duplicate = media.duplicate_project(project.id)
+
+    assert duplicate.title == "Original copy"
+    copied_assets = media.list_media(duplicate.id)
+    assert len(copied_assets) == 1
+    copied_asset = copied_assets[0]
+    assert copied_asset.id != asset.id
+    assert copied_asset.storage_key != asset.storage_key
+    assert (media.storage.root / copied_asset.storage_key).read_bytes() == b"original-video"
+
+    copied_timeline = database.get_timeline(duplicate.id)
+    assert copied_timeline is not None
+    copied_clip = copied_timeline.tracks[0].clips[0]
+    assert copied_clip.asset_id == copied_asset.id
+    assert copied_clip.asset_id != asset.id
+    revisions = database.list_revisions(duplicate.id)
+    assert len(revisions) == 1
+    assert revisions[0].note == "Duplicated from Original"
+
+
+def test_duplicate_project_rejects_missing_source(library):
+    from uuid import uuid4
+
+    _, media = library
+    with pytest.raises(ValueError, match="active source project"):
+        media.duplicate_project(uuid4())
+
+
+def test_duplicate_project_cleans_copied_files_if_bundle_save_fails(library, monkeypatch):
+    from core.models import Project
+
+    database, media = library
+    project = Project(title="Original")
+    database.save_project(project)
+    asset = media.add_media(
+        project.id,
+        BytesIO(b"video"),
+        original_filename="scene.mp4",
+        kind=MediaKind.VIDEO,
+    )
+
+    def fail_bundle(*args, **kwargs):
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(database, "save_project_bundle", fail_bundle)
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        media.duplicate_project(project.id)
+
+    assert len(media.list_media(project.id)) == 1
+    copied_files = list((media.storage.root / "projects").glob("*/media/*"))
+    assert len(copied_files) == 1
+    assert copied_files[0].name == asset.storage_key.split("/")[-1]

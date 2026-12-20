@@ -129,6 +129,18 @@ class Database:
             return None
         return Project.model_validate(dict(row))
 
+    def list_projects(self, *, include_archived: bool = True) -> list[Project]:
+        """Return projects ordered by most recently updated first."""
+        query = "SELECT * FROM projects"
+        parameters: tuple[()] | tuple[str] = ()
+        if not include_archived:
+            query += " WHERE status = ?"
+            parameters = ("active",)
+        query += " ORDER BY updated_at DESC, created_at DESC"
+        with self._connection() as connection:
+            rows = connection.execute(query, parameters).fetchall()
+        return [Project.model_validate(dict(row)) for row in rows]
+
     def save_media_asset(self, asset: MediaAsset) -> None:
         with self._connection() as connection:
             connection.execute(

@@ -168,9 +168,9 @@ def test_initialize_migrates_existing_projects_table(tmp_path):
     database = Database(path)
     database.initialize()
     try:
-        columns = {row["name"] for row in database._connection().__enter__().execute(
-            "PRAGMA table_info(projects)"
-        )}
+        connection = sqlite3.connect(path)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(projects)")}
+        connection.close()
         assert "folder_id" in columns
     finally:
         database.close()

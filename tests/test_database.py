@@ -133,3 +133,44 @@ def test_in_memory_database_persists_across_repository_connections():
     assert db.get_project(project.id) == project
 
     db.close()
+
+
+def test_project_bundle_write_rolls_back_on_foreign_key_failure(database):
+    project = Project(title="Invalid folder", folder_id=uuid4())
+    timeline = Timeline(project_id=project.id)
+    revision = ProjectRevision(
+        project_id=project.id,
+        revision_number=1,
+        timeline_snapshot=timeline.model_dump(mode="json"),
+    )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        database.save_project_bundle(project, timeline, [], revision)
+
+    assert database.get_project(project.id) is None
+
+
+def test_initialize_migrates_existing_projects_table(tmp_path):
+    path = tmp_path / "legacy.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        """CREATE TABLE projects (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )"""
+    )
+    connection.commit()
+    connection.close()
+
+    database = Database(path)
+    database.initialize()
+    try:
+        columns = {row["name"] for row in database._connection().__enter__().execute(
+            "PRAGMA table_info(projects)"
+        )}
+        assert "folder_id" in columns
+    finally:
+        database.close()

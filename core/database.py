@@ -119,6 +119,46 @@ class Database:
                 connection.execute("ALTER TABLE projects ADD COLUMN folder_id TEXT REFERENCES project_folders(id) ON DELETE SET NULL")
 
 
+
+    def save_project_bundle(
+        self,
+        project: Project,
+        timeline: Timeline,
+        media_assets: list[MediaAsset],
+        revision: ProjectRevision,
+    ) -> None:
+        """Persist a duplicated project and its initial state in one transaction."""
+        if timeline.project_id != project.id or revision.project_id != project.id:
+            raise ValueError("Project bundle contains mismatched project IDs")
+        if any(asset.project_id != project.id for asset in media_assets):
+            raise ValueError("Project bundle contains media from another project")
+        with self._connection() as connection:
+            payload = project.model_dump(mode="json")
+            connection.execute(
+                """INSERT INTO projects
+                   (id, title, status, created_at, updated_at, folder_id)
+                   VALUES (:id, :title, :status, :created_at, :updated_at, :folder_id)""",
+                payload,
+            )
+            connection.execute(
+                "INSERT INTO timelines (id, project_id, payload) VALUES (?, ?, ?)",
+                (str(timeline.id), str(project.id), timeline.model_dump_json()),
+            )
+            for asset in media_assets:
+                connection.execute(
+                    """INSERT INTO media_assets (id, project_id, payload, created_at)
+                       VALUES (?, ?, ?, ?)""",
+                    (str(asset.id), str(project.id), asset.model_dump_json(),
+                     asset.created_at.isoformat()),
+                )
+            connection.execute(
+                """INSERT INTO project_revisions
+                   (id, project_id, revision_number, created_at, payload)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (str(revision.id), str(project.id), revision.revision_number,
+                 revision.created_at.isoformat(), revision.model_dump_json()),
+            )
+
     def save_project_folder(self, folder: ProjectFolder) -> None:
         with self._connection() as connection:
             connection.execute(

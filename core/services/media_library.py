@@ -52,6 +52,41 @@ class MediaLibrary:
         return asset
 
 
+
+    def add_media_file(
+        self,
+        project_id: UUID,
+        source_path: str | Path,
+        *,
+        original_filename: str,
+        kind: MediaKind,
+        mime_type: str | None = None,
+    ) -> MediaAsset:
+        """Adopt a downloaded temporary file without a second disk-sized copy."""
+        project = self.database.get_project(project_id)
+        if project is None or project.status != ProjectStatus.ACTIVE:
+            raise ValueError("An active project is required before adding media")
+        safe_name = Path(original_filename.replace("\\", "/")).name
+        if not safe_name or safe_name in {".", ".."}:
+            raise ValueError("A valid original filename is required")
+        storage_key, size_bytes = self.storage.adopt_file(
+            project_id, source_path, original_filename=safe_name
+        )
+        asset = MediaAsset(
+            project_id=project_id,
+            kind=kind,
+            original_filename=safe_name,
+            storage_key=storage_key,
+            mime_type=mime_type,
+            size_bytes=size_bytes,
+        )
+        try:
+            self.database.save_media_asset(asset)
+        except Exception:
+            self.storage.delete(storage_key)
+            raise
+        return asset
+
     def duplicate_project(self, project_id: UUID, *, title: str | None = None) -> Project:
         """Clone a project, copying media into independent files and remapping clips."""
         source_project = self.database.get_project(project_id)

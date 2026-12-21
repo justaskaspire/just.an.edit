@@ -72,12 +72,12 @@ class TimelineRenderService:
         other_active_clips = [
             clip
             for track in timeline.tracks
-            if track.kind == TrackKind.AUDIO and not track.hidden and not track.muted
+            if track.kind not in {TrackKind.VIDEO, TrackKind.IMAGE} and not track.hidden and not track.muted
             for clip in track.clips
         ]
         if other_active_clips:
             raise EditingEngineError(
-                "This renderer currently supports video and image tracks only. Active audio tracks are not rendered yet."
+                "This renderer currently supports video and image tracks only. Active audio, text, and effect tracks are not rendered yet."
             )
         if not active_video_tracks or not any(track.clips for track in active_video_tracks):
             raise EditingEngineError("Add a clip to a visible video track before rendering.")

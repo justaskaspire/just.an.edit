@@ -53,6 +53,9 @@ export default function App() {
   const [selectedAsset, setSelectedAsset] = useState("");
   const [selectedTrackId, setSelectedTrackId] = useState("");
   const [selectedClip, setSelectedClip] = useState<Clip | null>(null);
+  const [transitionFromId, setTransitionFromId] = useState("");
+  const [transitionToId, setTransitionToId] = useState("");
+  const [transitionDuration, setTransitionDuration] = useState("1");
   const [clipGesture, setClipGesture] = useState<{id:string;mode:"move"|"left"|"right";startX:number;laneWidth:number;startTimeline:number;sourceIn:number;sourceOut:number;draftTimeline:number;draftIn:number;draftOut:number}|null>(null);
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [newTitle, setNewTitle] = useState("");
@@ -87,6 +90,11 @@ export default function App() {
   }, [projectId, loadWorkspace]);
 
   const duration = Math.max(10, workspace?.timeline.duration_seconds ?? 0);
+  const transitionClips = useMemo(() => workspace?.timeline.tracks
+    .filter((track) => track.kind === "video")
+    .flatMap((track) => track.clips.map((clip) => ({
+      ...clip, trackName: track.name, assetName: workspace.media.find((asset) => asset.id === clip.asset_id)?.original_filename || "Clip"
+    }))) ?? [], [workspace]);
   const selectedAssetData = useMemo(
     () => workspace?.media.find((asset) => asset.id === selectedAsset),
     [workspace, selectedAsset]
@@ -164,6 +172,16 @@ export default function App() {
     });
     await loadWorkspace(projectId);
   }, "Clip split at its midpoint.");
+
+  const createDissolve = () => run(async () => {
+    if (!transitionFromId || !transitionToId) throw new Error("Choose both clips for the dissolve.");
+    const seconds = Number(transitionDuration);
+    if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("Enter a transition duration greater than zero.");
+    await api(`/api/miniapp/projects/${projectId}/transitions`, {
+      method: "POST", body: JSON.stringify({ from_clip_id: transitionFromId, to_clip_id: transitionToId, kind: "dissolve", duration_seconds: seconds })
+    });
+    await loadWorkspace(projectId);
+  }, "Dissolve transition added.");
 
   const trimSelectedClip = () => run(async () => {
     if (!selectedClip) return;
@@ -300,6 +318,25 @@ export default function App() {
               <input value={trackName} onChange={(e) => setTrackName(e.target.value)} aria-label="Track name" />
               <button onClick={() => addTrack("video")} disabled={busy}>＋ Video</button>
               <button onClick={() => addTrack("image")} disabled={busy}>＋ Image</button>
+            </div>
+            <div className="transition-panel">
+              <div><b>Clip transition</b><small>Only dissolve is currently supported by the renderer. Choose two overlapping clips on the same video track.</small></div>
+              <label>Outgoing clip
+                <select value={transitionFromId} onChange={(event) => setTransitionFromId(event.target.value)}>
+                  <option value="">Choose first clip</option>
+                  {transitionClips.map((clip) => <option key={clip.id} value={clip.id}>{clip.trackName} · {clip.assetName}</option>)}
+                </select>
+              </label>
+              <label>Incoming clip
+                <select value={transitionToId} onChange={(event) => setTransitionToId(event.target.value)}>
+                  <option value="">Choose second clip</option>
+                  {transitionClips.map((clip) => <option key={clip.id} value={clip.id}>{clip.trackName} · {clip.assetName}</option>)}
+                </select>
+              </label>
+              <label>Duration (seconds)
+                <input type="number" min="0.01" max="10" step="0.1" value={transitionDuration} onChange={(event) => setTransitionDuration(event.target.value)} />
+              </label>
+              <button className="wide-button" disabled={busy || transitionClips.length < 2} onClick={createDissolve}>＋ Add dissolve transition</button>
             </div>
             {selectedClip && <div className="clip-inspector">
               <div><b>Selected clip</b><small>{workspace.media.find((a) => a.id === selectedClip.asset_id)?.original_filename}</small><small>Timeline: {formatPreciseTime(selectedClip.timeline_start, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.timeline_start + (selectedClip.source_out - selectedClip.source_in) / selectedClip.playback_rate, workspace.timeline.frame_rate)}</small><small>Source: {formatPreciseTime(selectedClip.source_in, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.source_out, workspace.timeline.frame_rate)} · {workspace.timeline.frame_rate} fps</small></div>

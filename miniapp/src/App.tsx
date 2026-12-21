@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type PointerEvent } from "react";
 
 type Project = { id: string; title: string; updated_at?: string };
 type Asset = {
@@ -237,10 +237,10 @@ export default function App() {
                       const clipOut = gesture?.draftOut ?? clip.source_out;
                       const left = clipStart / duration * 100;
                       const width = Math.max(2, ((clipOut-clipIn)/clip.playback_rate) / duration * 100);
-                      const beginGesture = (event: React.PointerEvent<HTMLElement>, mode: "move"|"left"|"right") => {
+                      const beginGesture = (event: PointerEvent<HTMLElement>, mode: "move"|"left"|"right") => {
                         event.preventDefault(); event.stopPropagation();
                         setSelectedClip(clip); setSelectedTrackId(track.id);
-                        setClipGesture({id:clip.id,mode,startX:event.clientX,laneWidth:event.currentTarget.parentElement?.clientWidth || 1,startTimeline:clip.timeline_start,sourceIn:clip.source_in,sourceOut:clip.source_out,draftTimeline:clip.timeline_start,draftIn:clip.source_in,draftOut:clip.source_out});
+                        setClipGesture({id:clip.id,mode,startX:event.clientX,laneWidth:(event.currentTarget.closest(".track-lane") as HTMLElement)?.clientWidth || 1,startTimeline:clip.timeline_start,sourceIn:clip.source_in,sourceOut:clip.source_out,draftTimeline:clip.timeline_start,draftIn:clip.source_in,draftOut:clip.source_out});
                         (event.currentTarget.closest(".clip-block") as HTMLElement)?.setPointerCapture(event.pointerId);
                       };
                       return <button key={clip.id} className={`clip-block ${track.kind} ${selectedClip?.id === clip.id ? "active" : ""} ${gesture ? "dragging" : ""}`} style={{left:`${left}%`,width:`${Math.min(width,100-left)}%`}} onClick={() => {setSelectedClip(clip);setSelectedTrackId(track.id);}} onPointerDown={(event) => beginGesture(event,"move")} onPointerMove={(event) => {

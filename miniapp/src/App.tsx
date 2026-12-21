@@ -10,7 +10,8 @@ type Clip = {
   source_out: number; playback_rate: number;
 };
 type Track = { id: string; name: string; kind: string; order: number; clips: Clip[] };
-type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[] };
+type TimelineTransition = { id: string; track_id: string; from_clip_id: string; to_clip_id: string; kind: string; duration_seconds: number };
+type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[]; transitions: TimelineTransition[] };
 type Workspace = { timeline: Timeline; media: Asset[] };
 
 const api = async (path: string, init: RequestInit = {}) => {
@@ -53,6 +54,7 @@ export default function App() {
   const [selectedAsset, setSelectedAsset] = useState("");
   const [selectedTrackId, setSelectedTrackId] = useState("");
   const [selectedClip, setSelectedClip] = useState<Clip | null>(null);
+  const [selectedTransitionId, setSelectedTransitionId] = useState("");
   const [transitionFromId, setTransitionFromId] = useState("");
   const [transitionToId, setTransitionToId] = useState("");
   const [transitionDuration, setTransitionDuration] = useState("1");
@@ -95,6 +97,19 @@ export default function App() {
     .flatMap((track) => track.clips.map((clip) => ({
       ...clip, trackName: track.name, assetName: workspace.media.find((asset) => asset.id === clip.asset_id)?.original_filename || "Clip"
     }))) ?? [], [workspace]);
+  const transitionDetails = useMemo(() => (workspace?.timeline.transitions ?? []).map((transition) => {
+    const track = workspace?.timeline.tracks.find((item) => item.id === transition.track_id);
+    const from = track?.clips.find((clip) => clip.id === transition.from_clip_id);
+    const to = track?.clips.find((clip) => clip.id === transition.to_clip_id);
+    if (!track || !from || !to) return null;
+    const start = Math.max(from.timeline_start, to.timeline_start);
+    const end = Math.min(
+      from.timeline_start + (from.source_out - from.source_in) / from.playback_rate,
+      to.timeline_start + (to.source_out - to.source_in) / to.playback_rate
+    );
+    return { ...transition, trackId: track.id, start, end };
+  }).filter((item): item is NonNullable<typeof item> => item !== null), [workspace]);
+  const selectedTransition = transitionDetails.find((item) => item.id === selectedTransitionId) ?? null;
   const selectedAssetData = useMemo(
     () => workspace?.media.find((asset) => asset.id === selectedAsset),
     [workspace, selectedAsset]
@@ -183,6 +198,13 @@ export default function App() {
     await loadWorkspace(projectId);
   }, "Dissolve transition added.");
 
+  const removeSelectedTransition = () => run(async () => {
+    if (!selectedTransition) return;
+    await api(`/api/miniapp/projects/${projectId}/transitions/${selectedTransition.id}`, { method: "DELETE" });
+    setSelectedTransitionId("");
+    await loadWorkspace(projectId);
+  }, "Transition removed.");
+
   const trimSelectedClip = () => run(async () => {
     if (!selectedClip) return;
     const sourceIn = Number(prompt("New source-in time (seconds)", String(selectedClip.source_in)));
@@ -261,6 +283,18 @@ export default function App() {
                 <div className={`track-row ${selectedTrackId === track.id ? "selected-track" : ""}`} key={track.id} onClick={() => setSelectedTrackId(track.id)}>
                   <div className="track-label"><b>{track.name}</b><small>{track.kind}</small></div>
                   <div className="track-lane">
+                    {transitionDetails.filter((item) => item.trackId === track.id).map((transition) => (
+                      <button
+                        key={transition.id}
+                        className={`transition-marker ${selectedTransitionId === transition.id ? "active" : ""}`}
+                        style={{
+                          left: `${transition.start / duration * 100}%`,
+                          width: `${Math.max(2, (transition.end - transition.start) / duration * 100)}%`
+                        }}
+                        onClick={(event) => { event.stopPropagation(); setSelectedTransitionId(transition.id); setSelectedClip(null); setSelectedTrackId(track.id); }}
+                        title={`Dissolve · ${transition.duration_seconds.toFixed(2)}s`}
+                      >DISSOLVE</button>
+                    ))}
                     {track.clips.map((clip) => {
                       const asset = workspace.media.find((item) => item.id === clip.asset_id);
                       const gesture = clipGesture?.id === clip.id ? clipGesture : null;
@@ -338,6 +372,10 @@ export default function App() {
               </label>
               <button className="wide-button" disabled={busy || transitionClips.length < 2} onClick={createDissolve}>＋ Add dissolve transition</button>
             </div>
+            {selectedTransition && <div className="clip-inspector transition-inspector">
+              <div><b>Selected transition</b><small>Dissolve · {selectedTransition.duration_seconds.toFixed(2)} seconds</small><small>Overlap: {formatPreciseTime(selectedTransition.start, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedTransition.end, workspace.timeline.frame_rate)}</small></div>
+              <div className="inspector-actions"><button className="danger-button" onClick={removeSelectedTransition} disabled={busy}>Delete transition</button></div>
+            </div>}
             {selectedClip && <div className="clip-inspector">
               <div><b>Selected clip</b><small>{workspace.media.find((a) => a.id === selectedClip.asset_id)?.original_filename}</small><small>Timeline: {formatPreciseTime(selectedClip.timeline_start, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.timeline_start + (selectedClip.source_out - selectedClip.source_in) / selectedClip.playback_rate, workspace.timeline.frame_rate)}</small><small>Source: {formatPreciseTime(selectedClip.source_in, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.source_out, workspace.timeline.frame_rate)} · {workspace.timeline.frame_rate} fps</small></div>
               <div className="inspector-actions">

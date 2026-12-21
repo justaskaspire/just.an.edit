@@ -32,7 +32,7 @@ def verify_telegram_init_data(
         f"{key}={value}" for key, value in sorted(values.items())
     )
     secret_key = hmac.new(
-        b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256
+        bot_token.encode("utf-8"), b"WebAppData", hashlib.sha256
     ).digest()
     expected_hash = hmac.new(
         secret_key, data_check_string.encode("utf-8"), hashlib.sha256

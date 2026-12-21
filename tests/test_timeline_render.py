@@ -143,3 +143,20 @@ def test_real_ffmpeg_renders_timeline_positions_and_trims(workspace):
     assert info.width == 1280
     assert info.height == 720
     assert info.duration_seconds == pytest.approx(2.1, abs=0.15)
+
+    def center_pixel(timestamp):
+        frame = subprocess.run(
+            [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-ss",
+             str(timestamp), "-i", str(output), "-frames:v", "1",
+             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            check=True, capture_output=True, timeout=30,
+        ).stdout
+        center = ((info.height // 2) * info.width + info.width // 2) * 3
+        return tuple(frame[center:center + 3])
+
+    first_clip_pixel = center_pixel(0.1)
+    gap_pixel = center_pixel(1.0)
+    second_clip_pixel = center_pixel(1.7)
+    assert first_clip_pixel[0] > 150 and first_clip_pixel[1] < 100
+    assert max(gap_pixel) < 40
+    assert second_clip_pixel[0] > 150 and second_clip_pixel[1] < 100

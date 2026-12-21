@@ -119,3 +119,49 @@ def test_move_project_rejects_unknown_folder(manager):
 
     with pytest.raises(ValueError, match="Folder does not exist"):
         manager.move_project(project.id, uuid4())
+
+
+def test_recover_project_rebuilds_missing_timeline_from_latest_revision(manager):
+    import sqlite3
+    from core.models import Timeline
+
+    project = manager.create_project("Recover me")
+    changed = Timeline(project_id=project.id, frame_rate=24, duration_seconds=18)
+    manager.autosave_timeline(changed)
+
+    connection = sqlite3.connect(manager.database.path)
+    connection.execute("DELETE FROM timelines WHERE project_id = ?", (str(project.id),))
+    connection.commit()
+    connection.close()
+
+    recovered = manager.recover_project(project.id)
+
+    assert recovered is not None
+    assert manager.database.get_timeline(project.id) == changed
+    assert len(manager.database.list_revisions(project.id)) == 2
+
+
+def test_recover_project_creates_initial_state_when_both_timeline_and_revision_missing(manager):
+    from core.models import Project
+
+    project = Project(title="Legacy project")
+    manager.database.save_project(project)
+
+    recovered = manager.recover_project(project.id)
+
+    assert recovered == project
+    timeline = manager.database.get_timeline(project.id)
+    assert timeline is not None
+    revisions = manager.database.list_revisions(project.id)
+    assert len(revisions) == 1
+    assert revisions[0].note == "Recovered project state"
+
+
+def test_recover_projects_skips_archived_projects(manager):
+    active = manager.create_project("Active")
+    archived = manager.create_project("Archived")
+    manager.archive_project(archived.id)
+
+    recovered = manager.recover_projects()
+
+    assert [project.id for project in recovered] == [active.id]

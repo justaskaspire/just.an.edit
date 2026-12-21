@@ -61,7 +61,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/media — list active project media\n"
             "/revisions — list saved timeline revisions\n"
             "/restore <number> — restore a saved timeline revision\n"
-            "/track add <video|image|audio> <name> — add a track\\n"\n            "/timeline — inspect the active timeline\\n"\n            "/timeline add|move|trim|split|remove ... — edit clips\\n"\n            "/timeline transition <from_id> <to_id> <kind> <seconds> — add transition\\n"\n            "/render — render all videos in the active project\n"
+            "/track add <video|image|audio> <name> — add a track\n"\n            "/timeline — inspect the active timeline\n"\n            "/timeline add|move|trim|split|remove ... — edit clips\n"\n            "/timeline transition <from_id> <to_id> <kind> <seconds> — add transition\n"\n            "/render — render all videos in the active project\n"
             "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"
             "/help — show commands\n\n"
@@ -321,7 +321,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
                             f"source {clip.source_in:.3f}–{clip.source_out:.3f}s | "
                             f"rate {clip.playback_rate:g}x"
                         )
-                await message.answer("\\n".join(lines))
+                await message.answer("\n".join(lines))
                 return
 
             action = parts[0].lower()
@@ -367,14 +367,14 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
                 )
             else:
                 await message.answer(
-                    "Timeline commands:\\n"
-                    "/timeline\\n"
-                    "/timeline add <asset_id> <track_id> <start> <in> <out> [rate]\\n"
-                    "/timeline move <clip_id> <start>\\n"
-                    "/timeline trim <clip_id> <source_in> <source_out>\\n"
-                    "/timeline split <clip_id> <timeline_position>\\n"
-                    "/timeline remove <clip_id>\\n"
-                    "/timeline transition <from_id> <to_id> <dissolve|fade|wipe|dip_to_black> <seconds>\\n"
+                    "Timeline commands:\n"
+                    "/timeline\n"
+                    "/timeline add <asset_id> <track_id> <start> <in> <out> [rate]\n"
+                    "/timeline move <clip_id> <start>\n"
+                    "/timeline trim <clip_id> <source_in> <source_out>\n"
+                    "/timeline split <clip_id> <timeline_position>\n"
+                    "/timeline remove <clip_id>\n"
+                    "/timeline transition <from_id> <to_id> <dissolve|fade|wipe|dip_to_black> <seconds>\n"
                     "/track add <video|image|audio> <name>"
                 )
         except (ValueError, TypeError) as exc:

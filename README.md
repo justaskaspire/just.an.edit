@@ -47,7 +47,7 @@ This is the intended architecture, not a claim that these components have alread
 
 **Current phase: 4 — Editing Engine (in progress)**  
 **Overall progress: 3 of 10 phases completed; Phase 4 in progress**  
-Phases 1 and 2 are complete. Phase 2 was verified in the live Bothosting deployment: the private Telegram bot starts and responds to `/start`. Phase 3 implementation is now underway on `feature/project-manager`.
+Phases 1–3 are complete in their working branches. Phase 2 was verified in the live Bothosting deployment: the private Telegram bot starts and responds to `/start`. Phase 3 is CI-verified on `feature/project-manager`; Phase 4 is being developed separately on `feature/editing-engine`.
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
@@ -102,9 +102,8 @@ A phase is only marked complete after its implementation and tests are complete.
 
 ## Deployment configuration
 
-For the current combined FastAPI and Telegram polling process, keep the currently verified deployment on
-`feature/telegram-integration` while Phase 3 is CI-verified on `feature/project-manager`; switch the deployment branch only after a controlled deployment is explicitly approved. Run it
-with `python main.py`.
+For the current combined FastAPI and Telegram polling process, the currently verified deployment remains on
+`feature/telegram-integration`. Phase 3 and Phase 4 working branches are not deployed. Switch the deployment branch only after a controlled deployment is explicitly approved. Run it with `python main.py`.
 
 Configure these environment variables in the hosting dashboard (never commit
 their values):

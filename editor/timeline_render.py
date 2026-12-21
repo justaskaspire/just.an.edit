@@ -1,8 +1,8 @@
 """Timeline-aware, video-only rendering for the first supported timeline subset.
 
-Supports ordered video-track compositing, trims, playback speed, clip placement,
-black gaps, and constrained video dissolves. Image/audio tracks and other transition
-styles remain unsupported.
+Supports ordered video/image-track compositing, video trims and playback speed,
+clip placement, black gaps, and constrained video dissolves. Audio tracks and other
+transition styles remain unsupported.
 """
 from __future__ import annotations
 
@@ -65,19 +65,19 @@ class TimelineRenderService:
         active_video_tracks = sorted(
             (
                 track for track in timeline.tracks
-                if track.kind == TrackKind.VIDEO and not track.hidden and not track.muted
+                if track.kind in {TrackKind.VIDEO, TrackKind.IMAGE} and not track.hidden and not track.muted
             ),
             key=lambda item: (item.order, item.id.hex),
         )
         other_active_clips = [
             clip
             for track in timeline.tracks
-            if track.kind != TrackKind.VIDEO and not track.hidden and not track.muted
+            if track.kind == TrackKind.AUDIO and not track.hidden and not track.muted
             for clip in track.clips
         ]
         if other_active_clips:
             raise EditingEngineError(
-                "This renderer currently supports video tracks only. Image and audio tracks are not rendered yet."
+                "This renderer currently supports video and image tracks only. Active audio tracks are not rendered yet."
             )
         if not active_video_tracks or not any(track.clips for track in active_video_tracks):
             raise EditingEngineError("Add a clip to a visible video track before rendering.")
@@ -85,7 +85,7 @@ class TimelineRenderService:
         asset_map = {asset.id: asset for asset in assets}
         clips_by_id = {
             clip.id: (track, clip)
-            for track in active_video_tracks for clip in track.clips
+            for track in active_video_tracks if track.kind == TrackKind.VIDEO for clip in track.clips
         }
         dissolve_by_target: dict[object, float] = {}
         for transition in timeline.transitions:
@@ -123,7 +123,20 @@ class TimelineRenderService:
                     raise EditingEngineError(
                         f"Clip source range exceeds the actual media duration: {asset.original_filename}"
                     )
-                resolved.append((path, clip, info.frame_rate, track.order, dissolve_by_target.get(clip.id)))
+                resolved.append((path, clip, info.frame_rate, track.order, dissolve_by_target.get(clip.id), False))
+
+        for track in active_video_tracks:
+            if track.kind != TrackKind.IMAGE:
+                continue
+            for clip in sorted(track.clips, key=lambda item: (item.timeline_start, item.id.hex)):
+                asset = asset_map.get(clip.asset_id)
+                if asset is None or asset.kind != MediaKind.IMAGE:
+                    raise EditingEngineError("An image-track clip references missing or non-image media.")
+                path = self.storage.resolve(asset.storage_key)
+                if not path.is_file():
+                    raise EditingEngineError(f"Image media file is missing: {asset.original_filename}")
+                resolved.append((path, clip, timeline.frame_rate, track.order, None, True))
+        resolved.sort(key=lambda item: (item[3], item[1].timeline_start, item[1].id.hex))
 
         job = RenderJob(
             project_id=project.id,
@@ -149,7 +162,7 @@ class TimelineRenderService:
             output.unlink(missing_ok=True)
             raise
 
-    def _render(self, clips: list[tuple[Path, object, float, int, float | None]], timeline: Timeline, output: Path) -> None:
+    def _render(self, clips: list[tuple[Path, object, float, int, float | None, bool]], timeline: Timeline, output: Path) -> None:
         if not self.ffmpeg.ffmpeg_path:
             raise EditingEngineError("FFmpeg was not found on PATH.")
         fps = max(1, min(60, round(timeline.frame_rate)))
@@ -160,12 +173,14 @@ class TimelineRenderService:
             "-f", "lavfi", "-i",
             f"color=c=black:s={width}x{height}:r={fps}:d={duration:.6f}",
         ]
-        for path, _, _, _, _ in clips:
+        for path, _, _, _, _, is_image in clips:
+            if is_image:
+                args.extend(["-loop", "1", "-framerate", str(fps)])
             args.extend(["-i", str(path.resolve())])
 
         filters = ["[0:v]format=yuv420p[base0]"]
         previous_label = "base0"
-        for index, (_, clip, _, _, dissolve_duration) in enumerate(clips):
+        for index, (_, clip, _, _, dissolve_duration, is_image) in enumerate(clips):
             label = f"clip{index}"
             next_label = f"base{index + 1}"
             start = float(clip.source_in)
@@ -179,9 +194,18 @@ class TimelineRenderService:
                 if dissolve_duration is not None else ""
             )
             pixel_format = "yuva420p" if dissolve_duration is not None else "yuv420p"
+            if is_image:
+                source_filter = (
+                    f"[{index + 1}:v:0]trim=duration={float(clip.timeline_duration):.6f},"
+                    f"setpts=PTS-STARTPTS+{timeline_start:.6f}/TB"
+                )
+            else:
+                source_filter = (
+                    f"[{index + 1}:v:0]trim=start={start:.6f}:end={end:.6f},"
+                    f"setpts=(PTS-STARTPTS)/{speed:.8f}+{timeline_start:.6f}/TB"
+                )
             filters.append(
-                f"[{index + 1}:v:0]trim=start={start:.6f}:end={end:.6f},"
-                f"setpts=(PTS-STARTPTS)/{speed:.8f}+{timeline_start:.6f}/TB,fps={fps},"
+                f"{source_filter},fps={fps},"
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
                 f"{alpha},format={pixel_format}[{label}]"

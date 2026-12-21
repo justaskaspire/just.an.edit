@@ -243,3 +243,21 @@ async def create_transition(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return transition.model_dump(mode="json")
+
+
+@router.delete("/projects/{project_id}/transitions/{transition_id}", status_code=204)
+async def remove_transition(
+    project_id: UUID,
+    transition_id: UUID,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        runtime.timeline_editor.remove_transition(project_id, transition_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return None

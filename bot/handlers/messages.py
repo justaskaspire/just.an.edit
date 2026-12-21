@@ -333,14 +333,13 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         temp_path = runtime.settings.data_dir / "tmp" / f"{uuid4().hex}{suffix}"
         try:
             await message.bot.download(media, destination=temp_path)
-            with temp_path.open("rb") as source:
-                asset = runtime.media_library.add_media(
-                    project.id,
-                    source,
-                    original_filename=filename,
-                    kind=kind,
-                    mime_type=mime_type,
-                )
+            asset = runtime.media_library.add_media_file(
+                project.id,
+                temp_path,
+                original_filename=filename,
+                kind=kind,
+                mime_type=mime_type,
+            )
         except Exception as exc:
             await message.answer(
                 "I couldn't save that media. It may exceed the host or Telegram "

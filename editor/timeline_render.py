@@ -1,8 +1,7 @@
 """Timeline-aware, video-only rendering for the first supported timeline subset.
 
-Supports one visible video track, trims, playback speed, clip placement, and
-black gaps. It deliberately rejects transitions, overlapping clips, additional
-video layers, and image/audio clips until those render paths are implemented.
+Supports ordered video-track compositing, trims, playback speed, clip placement,
+and black gaps. Transitions and image/audio tracks remain unsupported.
 """
 from __future__ import annotations
 
@@ -54,10 +53,13 @@ class TimelineRenderService:
                 "Timeline rendering does not support transitions yet. Remove transitions and retry."
             )
 
-        active_video_tracks = [
-            track for track in timeline.tracks
-            if track.kind == TrackKind.VIDEO and not track.hidden and not track.muted
-        ]
+        active_video_tracks = sorted(
+            (
+                track for track in timeline.tracks
+                if track.kind == TrackKind.VIDEO and not track.hidden and not track.muted
+            ),
+            key=lambda item: (item.order, item.id.hex),
+        )
         other_active_clips = [
             clip
             for track in timeline.tracks
@@ -66,37 +68,25 @@ class TimelineRenderService:
         ]
         if other_active_clips:
             raise EditingEngineError(
-                "This renderer currently supports video clips only. Image and audio tracks are not rendered yet."
+                "This renderer currently supports video tracks only. Image and audio tracks are not rendered yet."
             )
-        if len(active_video_tracks) != 1:
-            raise EditingEngineError(
-                "This renderer currently supports exactly one visible, unmuted video track."
-            )
-
-        track = active_video_tracks[0]
-        clips = sorted(track.clips, key=lambda item: (item.timeline_start, item.id.hex))
-        if not clips:
-            raise EditingEngineError("The video track is empty. Add video clips before rendering.")
-        for previous, current in zip(clips, clips[1:]):
-            previous_end = previous.timeline_start + previous.timeline_duration
-            if current.timeline_start < previous_end - 1e-6:
-                raise EditingEngineError(
-                    "Overlapping clips are not supported by this renderer yet. Remove the overlap or transition."
-                )
+        if not active_video_tracks or not any(track.clips for track in active_video_tracks):
+            raise EditingEngineError("Add a clip to a visible video track before rendering.")
 
         asset_map = {asset.id: asset for asset in assets}
-        resolved: list[tuple[Path, object, float]] = []
-        for clip in clips:
-            asset = asset_map.get(clip.asset_id)
-            if asset is None or asset.kind != MediaKind.VIDEO:
-                raise EditingEngineError("A timeline clip references missing or non-video media.")
-            path = self.storage.resolve(asset.storage_key)
-            info = self.ffmpeg.probe(path)
-            if clip.source_out > info.duration_seconds + 1e-3:
-                raise EditingEngineError(
-                    f"Clip source range exceeds the actual media duration: {asset.original_filename}"
-                )
-            resolved.append((path, clip, info.frame_rate))
+        resolved: list[tuple[Path, object, float, int]] = []
+        for track in active_video_tracks:
+            for clip in sorted(track.clips, key=lambda item: (item.timeline_start, item.id.hex)):
+                asset = asset_map.get(clip.asset_id)
+                if asset is None or asset.kind != MediaKind.VIDEO:
+                    raise EditingEngineError("A timeline clip references missing or non-video media.")
+                path = self.storage.resolve(asset.storage_key)
+                info = self.ffmpeg.probe(path)
+                if clip.source_out > info.duration_seconds + 1e-3:
+                    raise EditingEngineError(
+                        f"Clip source range exceeds the actual media duration: {asset.original_filename}"
+                    )
+                resolved.append((path, clip, info.frame_rate, track.order))
 
         job = RenderJob(
             project_id=project.id,
@@ -122,7 +112,7 @@ class TimelineRenderService:
             output.unlink(missing_ok=True)
             raise
 
-    def _render(self, clips: list[tuple[Path, object, float]], timeline: Timeline, output: Path) -> None:
+    def _render(self, clips: list[tuple[Path, object, float, int]], timeline: Timeline, output: Path) -> None:
         if not self.ffmpeg.ffmpeg_path:
             raise EditingEngineError("FFmpeg was not found on PATH.")
         fps = max(1, min(60, round(timeline.frame_rate)))
@@ -133,12 +123,12 @@ class TimelineRenderService:
             "-f", "lavfi", "-i",
             f"color=c=black:s={width}x{height}:r={fps}:d={duration:.6f}",
         ]
-        for path, _, _ in clips:
+        for path, _, _, _ in clips:
             args.extend(["-i", str(path.resolve())])
 
         filters = ["[0:v]format=yuv420p[base0]"]
         previous_label = "base0"
-        for index, (_, clip, _) in enumerate(clips):
+        for index, (_, clip, _, _) in enumerate(clips):
             label = f"clip{index}"
             next_label = f"base{index + 1}"
             start = float(clip.source_in)

@@ -43,6 +43,7 @@ export default function App() {
   const [selectedAsset, setSelectedAsset] = useState("");
   const [selectedTrackId, setSelectedTrackId] = useState("");
   const [selectedClip, setSelectedClip] = useState<Clip | null>(null);
+  const [clipGesture, setClipGesture] = useState<{id:string;mode:"move"|"left"|"right";startX:number;laneWidth:number;startTimeline:number;sourceIn:number;sourceOut:number;draftTimeline:number;draftIn:number;draftOut:number}|null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [trackName, setTrackName] = useState("Video 1");
   const [busy, setBusy] = useState(false);
@@ -224,21 +225,60 @@ export default function App() {
             <div className="timeline-ruler"><span>00:00</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
             {workspace.timeline.tracks.length === 0 ? <div className="timeline-empty">Add a video or image track to start arranging clips.</div> : (
               <div className="track-list">
-                {[...workspace.timeline.tracks].sort((a,b) => a.order-b.order).map((track) => (
-                  <div className={`track-row ${selectedTrackId === track.id ? "selected-track" : ""}`} key={track.id} onClick={() => setSelectedTrackId(track.id)}>
-                    <div className="track-label"><b>{track.name}</b><small>{track.kind}</small></div>
-                    <div className="track-lane">
-                      {track.clips.map((clip) => {
-                        const asset = workspace.media.find((item) => item.id === clip.asset_id);
-                        const left = clip.timeline_start / duration * 100;
-                        const width = Math.max(2, ((clip.source_out-clip.source_in)/clip.playback_rate) / duration * 100);
-                        return <button key={clip.id} className={`clip-block ${track.kind} ${selectedClip?.id === clip.id ? "active" : ""}`} style={{left:`${left}%`,width:`${Math.min(width,100-left)}%`}} onClick={() => setSelectedClip(clip)} title={asset?.original_filename || "Timeline clip"}>{asset?.original_filename || "Clip"}</button>;
-                      })}
-                    </div>
+              {[...workspace.timeline.tracks].sort((a,b) => a.order-b.order).map((track) => (
+                <div className={`track-row ${selectedTrackId === track.id ? "selected-track" : ""}`} key={track.id} onClick={() => setSelectedTrackId(track.id)}>
+                  <div className="track-label"><b>{track.name}</b><small>{track.kind}</small></div>
+                  <div className="track-lane">
+                    {track.clips.map((clip) => {
+                      const asset = workspace.media.find((item) => item.id === clip.asset_id);
+                      const gesture = clipGesture?.id === clip.id ? clipGesture : null;
+                      const clipStart = gesture?.draftTimeline ?? clip.timeline_start;
+                      const clipIn = gesture?.draftIn ?? clip.source_in;
+                      const clipOut = gesture?.draftOut ?? clip.source_out;
+                      const left = clipStart / duration * 100;
+                      const width = Math.max(2, ((clipOut-clipIn)/clip.playback_rate) / duration * 100);
+                      const beginGesture = (event: React.PointerEvent<HTMLElement>, mode: "move"|"left"|"right") => {
+                        event.preventDefault(); event.stopPropagation();
+                        setSelectedClip(clip); setSelectedTrackId(track.id);
+                        setClipGesture({id:clip.id,mode,startX:event.clientX,laneWidth:event.currentTarget.parentElement?.clientWidth || 1,startTimeline:clip.timeline_start,sourceIn:clip.source_in,sourceOut:clip.source_out,draftTimeline:clip.timeline_start,draftIn:clip.source_in,draftOut:clip.source_out});
+                        (event.currentTarget.closest(".clip-block") as HTMLElement)?.setPointerCapture(event.pointerId);
+                      };
+                      return <button key={clip.id} className={`clip-block ${track.kind} ${selectedClip?.id === clip.id ? "active" : ""} ${gesture ? "dragging" : ""}`} style={{left:`${left}%`,width:`${Math.min(width,100-left)}%`}} onClick={() => {setSelectedClip(clip);setSelectedTrackId(track.id);}} onPointerDown={(event) => beginGesture(event,"move")} onPointerMove={(event) => {
+                        if (!gesture) return;
+                        const delta=(event.clientX-gesture.startX)/gesture.laneWidth*duration;
+                        const rate=clip.playback_rate || 1;
+                        if(gesture.mode==="move") setClipGesture(g=>g?{...g,draftTimeline:Math.max(0,g.startTimeline+delta)}:g);
+                        if(gesture.mode==="left") {
+                          const nextIn=Math.max(0,Math.min(gesture.sourceOut-0.05,gesture.sourceIn+delta*rate));
+                          setClipGesture(g=>g?{...g,draftIn:nextIn,draftTimeline:g.startTimeline+(nextIn-g.sourceIn)/rate}:g);
+                        }
+                        if(gesture.mode==="right") {
+                          const maxOut=asset?.duration_seconds ?? Number.POSITIVE_INFINITY;
+                          const nextOut=Math.max(gesture.sourceIn+0.05,Math.min(maxOut,gesture.sourceOut+delta*rate));
+                          setClipGesture(g=>g?{...g,draftOut:nextOut}:g);
+                        }
+                      }} onPointerUp={() => {
+                        if(!gesture) return;
+                        setClipGesture(null);
+                        run(async()=>{
+                          if(gesture.mode==="move" || Math.abs(gesture.draftTimeline-gesture.startTimeline)>0.001) {
+                            await api(`/api/miniapp/projects/${projectId}/clips/${clip.id}/position`,{method:"PATCH",body:JSON.stringify({timeline_start:gesture.draftTimeline})});
+                          }
+                          if(gesture.mode!=="move" && (Math.abs(gesture.draftIn-gesture.sourceIn)>0.001 || Math.abs(gesture.draftOut-gesture.sourceOut)>0.001)) {
+                            await api(`/api/miniapp/projects/${projectId}/clips/${clip.id}/trim`,{method:"PATCH",body:JSON.stringify({source_in:gesture.draftIn,source_out:gesture.draftOut})});
+                          }
+                          await loadWorkspace(projectId);
+                        },"Timeline clip updated.");
+                      }} onPointerCancel={()=>setClipGesture(null)} title={asset?.original_filename || "Timeline clip"}>
+                        <span className="clip-handle left" onPointerDown={(event)=>beginGesture(event,"left")} />
+                        <span className="clip-title">{asset?.original_filename || "Clip"}</span>
+                        <span className="clip-handle right" onPointerDown={(event)=>beginGesture(event,"right")} />
+                      </button>;
+                    })}
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              ))}
+            </div>
             {selectedTrackId && <div className="selected-track-note">Target track: {workspace.timeline.tracks.find((track) => track.id === selectedTrackId)?.name || "None"}</div>}
             <div className="track-tools">
               <input value={trackName} onChange={(e) => setTrackName(e.target.value)} aria-label="Track name" />

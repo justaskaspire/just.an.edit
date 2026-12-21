@@ -517,6 +517,11 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         temp_path = runtime.settings.data_dir / "tmp" / f"{uuid4().hex}{suffix}"
         try:
             await message.bot.download(media, destination=temp_path)
+            audio_info = None
+            if kind == MediaKind.AUDIO:
+                audio_info = await asyncio.to_thread(
+                    runtime.render_service.ffmpeg.probe_audio, temp_path
+                )
             asset = runtime.media_library.add_media_file(
                 project.id,
                 temp_path,
@@ -524,6 +529,13 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
                 kind=kind,
                 mime_type=mime_type,
             )
+            if audio_info is not None:
+                asset = asset.model_copy(update={
+                    "duration_seconds": audio_info.duration_seconds,
+                    "audio_codec": audio_info.audio_codec,
+                    "has_audio": True,
+                })
+                runtime.database.save_media_asset(asset)
         except Exception as exc:
             await message.answer(
                 "I couldn't save that media. It may exceed the host or Telegram "

@@ -12,11 +12,12 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from core.database import Database
 from core.models import MediaAsset, MediaKind, Project, ProjectStatus, RenderJob, RenderStatus
 from core.services.media_storage import MediaStorage
+from core.models.entities import utc_now
 
 
 class EditingEngineError(RuntimeError):
@@ -126,7 +127,10 @@ class FFmpeg:
         if not value or value in {"0/0", "N/A"}:
             return 0.0
         numerator, denominator = value.split("/", 1)
-        return float(numerator) / float(denominator)
+        denominator_value = float(denominator)
+        if denominator_value == 0:
+            return 0.0
+        return float(numerator) / denominator_value
 
     @staticmethod
     def _run(args: list[str], *, timeout: int) -> subprocess.CompletedProcess[str]:
@@ -165,7 +169,7 @@ class RenderService:
         if not videos:
             raise EditingEngineError("Add at least one video to this project before rendering.")
         with self._lock:
-            job = RenderJob(project_id=project.id, status=RenderStatus.RUNNING)
+            job = RenderJob(project_id=project.id, status=RenderStatus.RUNNING, started_at=utc_now())
             self.database.save_render_job(job)
             output = self.output_root / str(project.id) / f"{uuid4().hex}.mp4"
             try:
@@ -179,12 +183,14 @@ class RenderService:
                 self.ffmpeg.probe(output)
                 job.status = RenderStatus.SUCCEEDED
                 job.progress_percent = 100
+                job.finished_at = utc_now()
                 job.output_storage_key = output.relative_to(self.output_root).as_posix()
                 self.database.save_render_job(job)
                 return job, output
             except Exception as exc:
                 job.status = RenderStatus.FAILED
                 job.error_message = str(exc)[:2000]
+                job.finished_at = utc_now()
                 self.database.save_render_job(job)
                 output.unlink(missing_ok=True)
                 raise

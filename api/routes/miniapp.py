@@ -39,6 +39,10 @@ class ClipTrim(BaseModel):
     source_out: float = Field(gt=0)
 
 
+class ClipSplit(BaseModel):
+    timeline_position: float = Field(ge=0)
+
+
 def _runtime(request: Request) -> Runtime:
     return request.app.state.runtime
 
@@ -186,3 +190,24 @@ async def remove_clip(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return None
+
+
+@router.post("/projects/{project_id}/clips/{clip_id}/split", status_code=201)
+async def split_clip(
+    project_id: UUID,
+    clip_id: UUID,
+    payload: ClipSplit,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        left, right = runtime.timeline_editor.split_clip(
+            project_id, clip_id, payload.timeline_position
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"left": left.model_dump(mode="json"), "right": right.model_dump(mode="json")}

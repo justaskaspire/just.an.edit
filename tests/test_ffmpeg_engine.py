@@ -79,7 +79,7 @@ def test_real_ffmpeg_renders_and_reprobes_two_clips(tmp_path):
 
 
 def test_diagnostics_require_ffmpeg_ffprobe_and_libx264(monkeypatch):
-    def fake_run(args, *, timeout):
+    def fake_run(_self, args, *, timeout):
         executable = args[0]
         if args[1] == "-version":
             name = "ffmpeg" if executable == "ffmpeg" else "ffprobe"

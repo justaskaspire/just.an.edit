@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from api.miniapp_auth import verify_telegram_init_data
 from core.config import Settings
+from core.models import MediaAsset, MediaKind
 
 
 BOT_TOKEN = "123456:unit-test-token"
@@ -125,3 +126,68 @@ def test_owner_can_create_timeline_track(tmp_path):
         )
     assert response.status_code == 201
     assert response.json()["kind"] == "video"
+
+
+
+def test_owner_can_add_move_trim_and_remove_timeline_clip(tmp_path):
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects",
+            json={"title": "Clip API test"},
+            headers=headers,
+        ).json()
+        project_id = project["id"]
+        asset = MediaAsset(
+            project_id=project["id"],
+            kind=MediaKind.VIDEO,
+            original_filename="sample.mp4",
+            storage_key="test/sample.mp4",
+            size_bytes=100,
+            duration_seconds=12,
+        )
+        client.app.state.runtime.database.save_media_asset(asset)
+        track = client.post(
+            f"/api/miniapp/projects/{project_id}/tracks",
+            json={"name": "Video 1", "kind": "video"},
+            headers=headers,
+        ).json()
+
+        created = client.post(
+            f"/api/miniapp/projects/{project_id}/clips",
+            json={
+                "asset_id": str(asset.id),
+                "track_id": track["id"],
+                "timeline_start": 0,
+                "source_in": 0,
+                "source_out": 8,
+                "playback_rate": 1,
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+        clip_id = created.json()["id"]
+
+        moved = client.patch(
+            f"/api/miniapp/projects/{project_id}/clips/{clip_id}/position",
+            json={"timeline_start": 2},
+            headers=headers,
+        )
+        assert moved.status_code == 200
+        assert moved.json()["timeline_start"] == 2
+
+        trimmed = client.patch(
+            f"/api/miniapp/projects/{project_id}/clips/{clip_id}/trim",
+            json={"source_in": 1, "source_out": 6},
+            headers=headers,
+        )
+        assert trimmed.status_code == 200
+        assert trimmed.json()["source_in"] == 1
+        assert trimmed.json()["source_out"] == 6
+
+        removed = client.delete(
+            f"/api/miniapp/projects/{project_id}/clips/{clip_id}",
+            headers=headers,
+        )
+        assert removed.status_code == 204

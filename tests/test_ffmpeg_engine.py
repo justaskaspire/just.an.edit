@@ -75,3 +75,34 @@ def test_real_ffmpeg_renders_and_reprobes_two_clips(tmp_path):
     assert info.width == 160
     assert info.height == 90
     assert info.duration_seconds >= 0.7
+
+
+
+def test_diagnostics_require_ffmpeg_ffprobe_and_libx264(monkeypatch):
+    def fake_run(args, *, timeout):
+        executable = args[0]
+        if args[1] == "-version":
+            name = "ffmpeg" if executable == "ffmpeg" else "ffprobe"
+            return type("Result", (), {"stdout": name + " version 7.0"})()
+        return type("Result", (), {
+            "stdout": "Encoders:\n V....D libx264 libx264 H.264 encoder\n"
+        })()
+
+    monkeypatch.setattr("editor.ffmpeg.FFmpeg._run", fake_run)
+    result = FFmpeg("ffmpeg", "ffprobe").diagnostics()
+    assert result["ffmpeg_found"] is True
+    assert result["ffprobe_found"] is True
+    assert result["libx264_found"] is True
+    assert result["ready"] is True
+
+
+def test_diagnostics_reports_missing_libx264(monkeypatch):
+    def fake_run(args, *, timeout):
+        return type("Result", (), {"stdout": "ffmpeg version 7.0\nEncoders:\n V....D h264 H.264 encoder"})()
+
+    monkeypatch.setattr("editor.ffmpeg.FFmpeg._run", fake_run)
+    result = FFmpeg("ffmpeg", "ffprobe").diagnostics()
+    assert result["ffmpeg_found"] is True
+    assert result["ffprobe_found"] is True
+    assert result["libx264_found"] is False
+    assert result["ready"] is False

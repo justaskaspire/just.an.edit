@@ -1,8 +1,8 @@
-"""Timeline-aware, video and still-image rendering for the first supported timeline subset.
+"""Timeline-aware video, image, and basic audio rendering.
 
-Supports ordered video/image-track compositing, video trims and playback speed,
-clip placement, black gaps, and constrained video dissolves. Audio tracks and other
-transition styles remain unsupported.
+Supports ordered video/image compositing, source audio, dedicated audio tracks,
+clip volume/mute/fades, timeline placement, black gaps, and constrained dissolves.
+Text/caption tracks and other transition styles remain unsupported.
 """
 from __future__ import annotations
 
@@ -69,15 +69,14 @@ class TimelineRenderService:
             ),
             key=lambda item: (item.order, item.id.hex),
         )
-        other_active_clips = [
-            clip
-            for track in timeline.tracks
-            if track.kind not in {TrackKind.VIDEO, TrackKind.IMAGE} and not track.hidden and not track.muted
-            for clip in track.clips
+        unsupported_tracks = [
+            track for track in timeline.tracks
+            if track.kind in {TrackKind.TEXT, TrackKind.EFFECT}
+            and not track.hidden and not track.muted and track.clips
         ]
-        if other_active_clips:
+        if unsupported_tracks:
             raise EditingEngineError(
-                "This renderer currently supports video and image tracks only. Active audio, text, and effect tracks are not rendered yet."
+                "Active text and effect tracks are not rendered yet. Remove or mute them before rendering."
             )
         if not active_video_tracks or not any(track.clips for track in active_video_tracks):
             raise EditingEngineError("Add a clip to a visible video track before rendering.")
@@ -112,6 +111,7 @@ class TimelineRenderService:
             dissolve_by_target[target_clip.id] = transition.duration_seconds
 
         resolved: list[tuple[Path, object, float, int, float | None, bool]] = []
+        audio_sources: list[tuple[Path, object]] = []
         for track in active_video_tracks:
             if track.kind != TrackKind.VIDEO:
                 continue
@@ -121,11 +121,27 @@ class TimelineRenderService:
                     raise EditingEngineError("A timeline clip references missing or non-video media.")
                 path = self.storage.resolve(asset.storage_key)
                 info = self.ffmpeg.probe(path)
+                if info.has_audio and not clip.audio_muted and not track.muted:
+                    audio_sources.append((path, clip))
                 if clip.source_out > info.duration_seconds + 1e-3:
                     raise EditingEngineError(
                         f"Clip source range exceeds the actual media duration: {asset.original_filename}"
                     )
                 resolved.append((path, clip, info.frame_rate, track.order, dissolve_by_target.get(clip.id), False))
+
+        for track in sorted(timeline.tracks, key=lambda item: (item.order, item.id.hex)):
+            if track.kind != TrackKind.AUDIO or track.hidden or track.muted:
+                continue
+            for clip in sorted(track.clips, key=lambda item: (item.timeline_start, item.id.hex)):
+                if clip.audio_muted:
+                    continue
+                asset = asset_map.get(clip.asset_id)
+                if asset is None or asset.kind != MediaKind.AUDIO:
+                    raise EditingEngineError("An audio-track clip references missing or non-audio media.")
+                path = self.storage.resolve(asset.storage_key)
+                if not path.is_file():
+                    raise EditingEngineError(f"Audio media file is missing: {asset.original_filename}")
+                audio_sources.append((path, clip))
 
         for track in active_video_tracks:
             if track.kind != TrackKind.IMAGE:
@@ -148,7 +164,7 @@ class TimelineRenderService:
         self.database.save_render_job(job)
         output = self.output_root / str(project.id) / f"{uuid4().hex}.mp4"
         try:
-            self._render(resolved, timeline, output)
+            self._render(resolved, audio_sources, timeline, output)
             self.ffmpeg.probe(output)
             job.status = RenderStatus.SUCCEEDED
             job.progress_percent = 100
@@ -164,7 +180,13 @@ class TimelineRenderService:
             output.unlink(missing_ok=True)
             raise
 
-    def _render(self, clips: list[tuple[Path, object, float, int, float | None, bool]], timeline: Timeline, output: Path) -> None:
+    def _render(
+        self,
+        clips: list[tuple[Path, object, float, int, float | None, bool]],
+        audio_sources: list[tuple[Path, object]],
+        timeline: Timeline,
+        output: Path,
+    ) -> None:
         if not self.ffmpeg.ffmpeg_path:
             raise EditingEngineError("FFmpeg was not found on PATH.")
         fps = max(1, min(60, round(timeline.frame_rate)))
@@ -178,6 +200,13 @@ class TimelineRenderService:
         for path, _, _, _, _, is_image in clips:
             if is_image:
                 args.extend(["-loop", "1", "-framerate", str(fps)])
+            args.extend(["-i", str(path.resolve())])
+
+        # Each audio source gets a separate input so source-video audio can be
+        # trimmed independently from the visual filter graph.
+        audio_input_indexes = []
+        for path, _ in audio_sources:
+            audio_input_indexes.append(len(clips) + 1 + len(audio_input_indexes))
             args.extend(["-i", str(path.resolve())])
 
         filters = ["[0:v]format=yuv420p[base0]"]
@@ -221,10 +250,59 @@ class TimelineRenderService:
             previous_label = next_label
 
         filters.append(f"[{previous_label}]trim=duration={duration:.6f},setpts=PTS-STARTPTS[outv]")
+
+        audio_labels = []
+        for index, ((_, clip), input_index) in enumerate(zip(audio_sources, audio_input_indexes)):
+            label = f"a{index}"
+            speed = float(clip.playback_rate)
+            atempo = []
+            while speed > 2.0:
+                atempo.append("atempo=2.0")
+                speed /= 2.0
+            while speed < 0.5:
+                atempo.append("atempo=0.5")
+                speed /= 0.5
+            atempo.append(f"atempo={speed:.8f}")
+            timeline_start = float(clip.timeline_start)
+            clip_duration = float(clip.timeline_duration)
+            source_in = float(clip.source_in)
+            source_out = float(clip.source_out)
+            volume = float(clip.audio_volume)
+            audio_filter = (
+                f"[{input_index}:a:0]atrim=start={source_in:.6f}:end={source_out:.6f},"
+                "asetpts=PTS-STARTPTS,"
+                + ",".join(atempo)
+                + f",volume={volume:.6f}"
+            )
+            fade_in = float(clip.audio_fade_in_seconds)
+            fade_out = float(clip.audio_fade_out_seconds)
+            if fade_in > 0:
+                audio_filter += f",afade=t=in:st=0:d={fade_in:.6f}"
+            if fade_out > 0:
+                audio_filter += (
+                    f",afade=t=out:st={max(0.0, clip_duration - fade_out):.6f}:"
+                    f"d={fade_out:.6f}"
+                )
+            delay_ms = max(0, round(timeline_start * 1000))
+            audio_filter += f",adelay={delay_ms}:all=1,apad,atrim=duration={duration:.6f}[{label}]"
+            filters.append(audio_filter)
+            audio_labels.append(f"[{label}]")
+
+        output_args = ["-map", "[outv]"]
+        if audio_labels:
+            filters.append(
+                "".join(audio_labels)
+                + f"amix=inputs={len(audio_labels)}:duration=longest:dropout_transition=0,"
+                + f"atrim=duration={duration:.6f},asetpts=PTS-STARTPTS[outa]"
+            )
+            output_args.extend(["-map", "[outa]", "-c:a", "aac", "-b:a", "128k"])
+        else:
+            output_args.append("-an")
+
         output.parent.mkdir(parents=True, exist_ok=True)
         args.extend([
             "-filter_complex", ";".join(filters),
-            "-map", "[outv]", "-an", "-t", f"{duration:.6f}",
+            *output_args, "-t", f"{duration:.6f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             "-f", "mp4", str(output),

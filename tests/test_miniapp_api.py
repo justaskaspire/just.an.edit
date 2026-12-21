@@ -186,8 +186,17 @@ def test_owner_can_add_move_trim_and_remove_timeline_clip(tmp_path):
         assert trimmed.json()["source_in"] == 1
         assert trimmed.json()["source_out"] == 6
 
+        split = client.post(
+            f"/api/miniapp/projects/{project_id}/clips/{clip_id}/split",
+            json={"timeline_position": 4.5},
+            headers=headers,
+        )
+        assert split.status_code == 201
+        assert split.json()["left"]["source_out"] == 3.5
+        left_id = split.json()["left"]["id"]
+
         removed = client.delete(
-            f"/api/miniapp/projects/{project_id}/clips/{clip_id}",
+            f"/api/miniapp/projects/{project_id}/clips/{left_id}",
             headers=headers,
         )
         assert removed.status_code == 204

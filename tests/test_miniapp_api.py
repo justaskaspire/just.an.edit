@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import time
 from urllib.parse import urlencode
 
 from fastapi.testclient import TestClient
@@ -14,7 +15,8 @@ BOT_TOKEN = "123456:unit-test-token"
 OWNER_ID = 123456789
 
 
-def signed_init_data(user_id=OWNER_ID, auth_date=1_800_000_000):
+def signed_init_data(user_id=OWNER_ID, auth_date=None):
+    auth_date = int(time.time()) if auth_date is None else auth_date
     values = {
         "auth_date": str(auth_date),
         "user": json.dumps({"id": user_id, "first_name": "Test"}, separators=(",", ":")),
@@ -28,13 +30,13 @@ def signed_init_data(user_id=OWNER_ID, auth_date=1_800_000_000):
 
 def test_verify_telegram_init_data_valid_signature():
     payload = verify_telegram_init_data(
-        signed_init_data(), BOT_TOKEN, now=1_800_000_010
+        signed_init_data(auth_date=1_800_000_000), BOT_TOKEN, now=1_800_000_010
     )
     assert payload["user_id"] == OWNER_ID
 
 
 def test_verify_telegram_init_data_rejects_tampering():
-    data = signed_init_data().replace("first_name", "last_name")
+    data = signed_init_data().replace("Test", "Evil")
     try:
         verify_telegram_init_data(data, BOT_TOKEN, now=1_800_000_010)
     except ValueError as exc:

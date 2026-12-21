@@ -165,6 +165,35 @@ class TimelineEditor:
         self._save(timeline, "Trimmed timeline clip")
         return clip
 
+    def set_clip_audio(
+        self, project_id: UUID, clip_id: UUID, **settings: float | bool
+    ) -> Clip:
+        """Update validated per-clip audio mix settings and save a revision."""
+        allowed = {
+            "audio_volume", "audio_muted",
+            "audio_fade_in_seconds", "audio_fade_out_seconds",
+        }
+        if not settings or not set(settings).issubset(allowed):
+            raise TimelineEditError("Provide one or more supported audio settings")
+        timeline = self._load(project_id)
+        track, clip = self._find_clip(timeline, clip_id)
+        if track.kind not in {TrackKind.VIDEO, TrackKind.AUDIO}:
+            raise TimelineEditError("Audio settings are only available for video and audio clips")
+        asset = next(
+            (item for item in self.database.list_media_assets(project_id)
+             if item.id == clip.asset_id),
+            None,
+        )
+        if asset is None or asset.kind not in {MediaKind.VIDEO, MediaKind.AUDIO}:
+            raise TimelineEditError("This clip does not contain an audio source")
+        try:
+            for key, value in settings.items():
+                setattr(clip, key, value)
+        except ValueError as exc:
+            raise TimelineEditError(str(exc)) from exc
+        self._save(timeline, "Updated clip audio settings")
+        return clip
+
     def split_clip(
         self, project_id: UUID, clip_id: UUID, timeline_position: float
     ) -> tuple[Clip, Clip]:

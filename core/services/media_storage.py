@@ -31,6 +31,8 @@ class MediaStorage:
         chunk_size: int = 1024 * 1024,
     ) -> tuple[str, int]:
         """Stream a file to disk without loading the complete upload into RAM."""
+        if chunk_size <= 0:
+            raise ValueError("chunk_size must be positive")
         suffix = Path(original_filename).suffix.lower()
         if not re.fullmatch(r"\.[a-z0-9]{1,10}", suffix):
             suffix = ""
@@ -59,6 +61,28 @@ class MediaStorage:
             temporary.unlink(missing_ok=True)
             raise
         return relative.as_posix(), total
+
+
+    def adopt_file(
+        self, project_id: UUID, source_path: str | Path, *, original_filename: str
+    ) -> tuple[str, int]:
+        """Atomically move a downloaded temporary file into project storage."""
+        source = Path(source_path)
+        if source.is_symlink() or not source.is_file():
+            raise MediaStorageError("Temporary media file is not a regular file")
+        size_bytes = source.stat().st_size
+        if size_bytes > self.max_bytes:
+            raise MediaStorageError(
+                f"Media exceeds the configured {self.max_bytes}-byte limit"
+            )
+        suffix = Path(original_filename).suffix.lower()
+        if not re.fullmatch(r"\.[a-z0-9]{1,10}", suffix):
+            suffix = ""
+        relative = Path("projects") / str(project_id) / "media" / f"{uuid4()}{suffix}"
+        destination = self._resolve(relative.as_posix())
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(source, destination)
+        return relative.as_posix(), size_bytes
 
     def copy_to_project(
         self, storage_key: str, project_id: UUID, *, original_filename: str

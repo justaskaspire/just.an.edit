@@ -103,7 +103,7 @@ The `feature/timeline-system` branch adds:
 - A dependency-range query that includes both clips participating in a transition.
 - Owner-only Telegram commands: `/track add`, `/timeline`, and `/timeline add|move|trim|split|remove|transition`.
 
-This phase currently edits and saves timeline data only. The existing `/render` command still uses the Phase 4 upload-order video concatenation path; timeline-aware FFmpeg rendering and visual timeline UI are not yet implemented.
+The branch now includes an initial timeline-aware FFmpeg path. When a project has video clips on its timeline, `/render` uses their timeline positions, source in/out points, and playback rates; gaps are rendered as black. Projects with no timeline video clips retain the Phase 4 upload-order fallback. The current timeline renderer is deliberately limited to one visible, unmuted video track and video-only output. It rejects transitions, overlapping clips, additional active video tracks, and image/audio clips instead of silently producing an incorrect result. The Telegram Mini App and visual timeline UI are still future work.
 
 ### Status key
 

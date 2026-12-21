@@ -187,12 +187,13 @@ class TimelineEditor:
         if asset is None or asset.kind not in {MediaKind.VIDEO, MediaKind.AUDIO}:
             raise TimelineEditError("This clip does not contain an audio source")
         try:
-            for key, value in settings.items():
-                setattr(clip, key, value)
+            updated = Clip.model_validate({**clip.model_dump(mode="python"), **settings})
         except ValueError as exc:
             raise TimelineEditError(str(exc)) from exc
+        clip_index = track.clips.index(clip)
+        track.clips[clip_index] = updated
         self._save(timeline, "Updated clip audio settings")
-        return clip
+        return updated
 
     def split_clip(
         self, project_id: UUID, clip_id: UUID, timeline_position: float

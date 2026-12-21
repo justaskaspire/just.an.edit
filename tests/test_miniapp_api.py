@@ -200,3 +200,122 @@ def test_owner_can_add_move_trim_and_remove_timeline_clip(tmp_path):
             headers=headers,
         )
         assert removed.status_code == 204
+
+
+def test_owner_can_create_dissolve_transition_and_reject_unsupported_kind(tmp_path):
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects",
+            json={"title": "Transition API test"},
+            headers=headers,
+        ).json()
+        project_id = project["id"]
+        asset = MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.VIDEO,
+            original_filename="sample.mp4",
+            storage_key="test/sample.mp4",
+            size_bytes=100,
+            duration_seconds=12,
+        )
+        client.app.state.runtime.database.save_media_asset(asset)
+        track = client.post(
+            f"/api/miniapp/projects/{project_id}/tracks",
+            json={"name": "Video 1", "kind": "video"},
+            headers=headers,
+        ).json()
+
+        clip_ids = []
+        for start in (0, 6):
+            clip = client.post(
+                f"/api/miniapp/projects/{project_id}/clips",
+                json={
+                    "asset_id": str(asset.id),
+                    "track_id": track["id"],
+                    "timeline_start": start,
+                    "source_in": 0,
+                    "source_out": 8,
+                },
+                headers=headers,
+            )
+            assert clip.status_code == 201
+            clip_ids.append(clip.json()["id"])
+
+        created = client.post(
+            f"/api/miniapp/projects/{project_id}/transitions",
+            json={
+                "from_clip_id": clip_ids[0],
+                "to_clip_id": clip_ids[1],
+                "kind": "dissolve",
+                "duration_seconds": 1,
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+        assert created.json()["kind"] == "dissolve"
+        assert created.json()["duration_seconds"] == 1
+
+        unsupported = client.post(
+            f"/api/miniapp/projects/{project_id}/transitions",
+            json={
+                "from_clip_id": clip_ids[0],
+                "to_clip_id": clip_ids[1],
+                "kind": "wipe",
+                "duration_seconds": 1,
+            },
+            headers=headers,
+        )
+        assert unsupported.status_code == 422
+
+
+def test_transition_api_rejects_clips_without_enough_overlap(tmp_path):
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects",
+            json={"title": "Transition overlap test"},
+            headers=headers,
+        ).json()
+        project_id = project["id"]
+        asset = MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.VIDEO,
+            original_filename="sample.mp4",
+            storage_key="test/sample.mp4",
+            size_bytes=100,
+            duration_seconds=20,
+        )
+        client.app.state.runtime.database.save_media_asset(asset)
+        track = client.post(
+            f"/api/miniapp/projects/{project_id}/tracks",
+            json={"name": "Video 1", "kind": "video"},
+            headers=headers,
+        ).json()
+        clip_ids = []
+        for start in (0, 8):
+            clip = client.post(
+                f"/api/miniapp/projects/{project_id}/clips",
+                json={
+                    "asset_id": str(asset.id),
+                    "track_id": track["id"],
+                    "timeline_start": start,
+                    "source_in": 0,
+                    "source_out": 8,
+                },
+                headers=headers,
+            )
+            clip_ids.append(clip.json()["id"])
+        response = client.post(
+            f"/api/miniapp/projects/{project_id}/transitions",
+            json={
+                "from_clip_id": clip_ids[0],
+                "to_clip_id": clip_ids[1],
+                "kind": "dissolve",
+                "duration_seconds": 1,
+            },
+            headers=headers,
+        )
+    assert response.status_code == 422

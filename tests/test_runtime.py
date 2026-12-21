@@ -15,6 +15,8 @@ def test_runtime_initializes_data_directory_and_database(tmp_path):
     runtime.initialize()
 
     assert settings.data_dir.is_dir()
+    assert (settings.data_dir / "tmp").is_dir()
+    assert (settings.data_dir / "media").is_dir()
     assert settings.database_path.is_file()
 
 

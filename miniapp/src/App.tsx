@@ -222,6 +222,29 @@ export default function App() {
     await loadWorkspace(projectId);
   }, "Caption added to timeline.");
 
+  const editCaption = (caption: Caption) => run(async () => {
+    const text = prompt("Caption text", caption.text);
+    if (text === null) return;
+    const startValue = prompt("Start time in seconds", String(caption.start_seconds));
+    const endValue = prompt("End time in seconds", String(caption.end_seconds));
+    if (startValue === null || endValue === null) return;
+    const start = Number(startValue);
+    const end = Number(endValue);
+    const position = (prompt("Position: top, center, or bottom", caption.position) || caption.position).toLowerCase();
+    if (!["top", "center", "bottom"].includes(position)) throw new Error("Position must be top, center, or bottom.");
+    if (!Number.isFinite(start) || !Number.isFinite(end)) throw new Error("Enter valid caption times.");
+    await api(`/api/miniapp/projects/${projectId}/captions/${caption.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        text: text.trim(),
+        start_seconds: snapToFrame(start, workspace?.timeline.frame_rate ?? 30),
+        end_seconds: snapToFrame(end, workspace?.timeline.frame_rate ?? 30),
+        position
+      })
+    });
+    await loadWorkspace(projectId);
+  }, "Caption updated.");
+
   const deleteCaption = (captionId: string) => run(async () => {
     await api(`/api/miniapp/projects/${projectId}/captions/${captionId}`, { method: "DELETE" });
     await loadWorkspace(projectId);
@@ -426,7 +449,10 @@ export default function App() {
                 : <div className="caption-list">{workspace.timeline.captions.map((caption) => (
                     <div className="caption-row" key={caption.id}>
                       <div><b>{caption.text}</b><small>{caption.start_seconds.toFixed(2)}s → {caption.end_seconds.toFixed(2)}s · {caption.position}</small></div>
-                      <button className="danger-button" onClick={() => deleteCaption(caption.id)} disabled={busy}>Delete</button>
+                      <div className="caption-actions">
+                        <button onClick={() => editCaption(caption)} disabled={busy}>Edit</button>
+                        <button className="danger-button" onClick={() => deleteCaption(caption.id)} disabled={busy}>Delete</button>
+                      </div>
                     </div>
                   ))}</div>}
             </div>

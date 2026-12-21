@@ -1,4 +1,4 @@
-"""Timeline-aware, video-only rendering for the first supported timeline subset.
+"""Timeline-aware, video and still-image rendering for the first supported timeline subset.
 
 Supports ordered video/image-track compositing, video trims and playback speed,
 clip placement, black gaps, and constrained video dissolves. Audio tracks and other
@@ -26,7 +26,7 @@ from editor.ffmpeg import EditingEngineError, FFmpeg
 
 
 class TimelineRenderService:
-    """Render the supported video-only subset of a saved project timeline."""
+    """Render supported video and still-image tracks from a saved project timeline."""
 
     def __init__(
         self,
@@ -111,7 +111,7 @@ class TimelineRenderService:
                 raise EditingEngineError("Only one dissolve may target a clip.")
             dissolve_by_target[target_clip.id] = transition.duration_seconds
 
-        resolved: list[tuple[Path, object, float, int, float | None]] = []
+        resolved: list[tuple[Path, object, float, int, float | None, bool]] = []
         for track in active_video_tracks:
             for clip in sorted(track.clips, key=lambda item: (item.timeline_start, item.id.hex)):
                 asset = asset_map.get(clip.asset_id)

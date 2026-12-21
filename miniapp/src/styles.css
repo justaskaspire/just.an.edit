@@ -33,3 +33,6 @@
 .caption-row > div { min-width: 0; display: grid; gap: 4px; }
 .caption-row b { overflow-wrap: anywhere; }
 .caption-row small { color: var(--muted, #94a3b8); }
+
+.caption-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.caption-actions button { padding: 7px 9px; }

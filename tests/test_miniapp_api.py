@@ -60,7 +60,7 @@ def test_verify_telegram_init_data_rejects_expired_data():
 
 def make_client(tmp_path):
     settings = Settings(
-        bot_token=BOT_TOKEN,
+        bot_token=None,
         owner_telegram_id=OWNER_ID,
         data_dir=tmp_path,
         database_path=tmp_path / "test.sqlite3",
@@ -70,12 +70,14 @@ def make_client(tmp_path):
 
 def test_miniapp_api_requires_telegram_authorization(tmp_path):
     with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
         response = client.get("/api/miniapp/projects")
     assert response.status_code == 401
 
 
 def test_miniapp_api_rejects_non_owner(tmp_path):
     with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
         response = client.get(
             "/api/miniapp/projects",
             headers={"Authorization": f"tma {signed_init_data(user_id=777)}"},
@@ -86,6 +88,7 @@ def test_miniapp_api_rejects_non_owner(tmp_path):
 def test_owner_can_create_project_and_read_timeline(tmp_path):
     headers = {"Authorization": f"tma {signed_init_data()}"}
     with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
         created = client.post(
             "/api/miniapp/projects",
             json={"title": "Phone edit"},
@@ -109,6 +112,7 @@ def test_owner_can_create_project_and_read_timeline(tmp_path):
 def test_owner_can_create_timeline_track(tmp_path):
     headers = {"Authorization": f"tma {signed_init_data()}"}
     with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
         project = client.post(
             "/api/miniapp/projects",
             json={"title": "Timeline test"},

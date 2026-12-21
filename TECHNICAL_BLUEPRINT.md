@@ -1,7 +1,7 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–5 complete; Phase 6 audio and captions starting  
+**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption implementation in progress  
 **Repository:** `justaskaspire/just.an.edit`  
 **Current working branch:** `feature/audio-captions`
 
@@ -279,7 +279,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) is now in progress on `feature/audio-captions`. Phase 5's Mini App loads on Fadehost, as confirmed by the user; a separate live timeline-render test remains unverified and is tracked as a deployment validation item, not a blocker for beginning Phase 6.
+**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) is in progress on `feature/audio-captions`. Audio mixing and timed caption rendering are implemented and covered by 106 passing Python tests plus a successful Mini App production build in GitHub Actions. The live Fadehost ASS/libass capability and Phase 6 render path remain unverified. Phase 5's Mini App loads on Fadehost, as confirmed by the user; its separate live timeline-render test remains unverified.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.

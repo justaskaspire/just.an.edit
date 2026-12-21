@@ -44,7 +44,7 @@ class Runtime:
         (self.settings.data_dir / "media").mkdir(parents=True, exist_ok=True)
         Path(self.settings.database_path).parent.mkdir(parents=True, exist_ok=True)
         self.database.initialize()
-        active = self.project_manager.list_projects(include_archived=False)
+        active = self.project_manager.recover_projects()
         if active:
             self.active_project_id = active[0].id
 

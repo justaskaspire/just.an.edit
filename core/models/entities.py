@@ -44,6 +44,13 @@ class TrackKind(StrEnum):
     EFFECT = "effect"
 
 
+class TransitionKind(StrEnum):
+    DISSOLVE = "dissolve"
+    FADE = "fade"
+    WIPE = "wipe"
+    DIP_TO_BLACK = "dip_to_black"
+
+
 class RenderStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -119,12 +126,54 @@ class Track(DomainModel):
     clips: list[Clip] = Field(default_factory=list)
 
 
+class TimelineTransition(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    track_id: UUID
+    from_clip_id: UUID
+    to_clip_id: UUID
+    kind: TransitionKind = TransitionKind.DISSOLVE
+    duration_seconds: float = Field(gt=0, le=10)
+
+
 class Timeline(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     project_id: UUID
     frame_rate: float = Field(default=30.0, gt=0, le=240)
     duration_seconds: float = Field(default=0, ge=0)
     tracks: list[Track] = Field(default_factory=list)
+    transitions: list[TimelineTransition] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_timeline_graph(self) -> "Timeline":
+        track_ids = [track.id for track in self.tracks]
+        if len(track_ids) != len(set(track_ids)):
+            raise ValueError("Timeline track IDs must be unique")
+        clips = [clip for track in self.tracks for clip in track.clips]
+        clip_ids = [clip.id for clip in clips]
+        if len(clip_ids) != len(set(clip_ids)):
+            raise ValueError("Timeline clip IDs must be unique")
+        tracks_by_id = {track.id: track for track in self.tracks}
+        clips_by_id = {clip.id: (track, clip) for track in self.tracks for clip in track.clips}
+        transition_pairs = set()
+        for transition in self.transitions:
+            source = clips_by_id.get(transition.from_clip_id)
+            target = clips_by_id.get(transition.to_clip_id)
+            if source is None or target is None:
+                raise ValueError("Transition references a clip that is not on the timeline")
+            if transition.from_clip_id == transition.to_clip_id:
+                raise ValueError("A transition must connect two different clips")
+            if transition.track_id not in tracks_by_id or source[0].id != transition.track_id or target[0].id != transition.track_id:
+                raise ValueError("Transition clips must belong to the transition track")
+            pair = (transition.from_clip_id, transition.to_clip_id)
+            if pair in transition_pairs:
+                raise ValueError("Duplicate transition between the same clips")
+            transition_pairs.add(pair)
+            first, second = source[1], target[1]
+            overlap = min(first.timeline_start + first.timeline_duration,
+                          second.timeline_start + second.timeline_duration) - max(first.timeline_start, second.timeline_start)
+            if overlap + 1e-9 < transition.duration_seconds:
+                raise ValueError("Transition duration exceeds the clips' timeline overlap")
+        return self
 
 
 class RenderJob(DomainModel):

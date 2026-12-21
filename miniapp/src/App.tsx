@@ -279,6 +279,7 @@ export default function App() {
                 </div>
               ))}
             </div>
+            )}
             {selectedTrackId && <div className="selected-track-note">Target track: {workspace.timeline.tracks.find((track) => track.id === selectedTrackId)?.name || "None"}</div>}
             <div className="track-tools">
               <input value={trackName} onChange={(e) => setTrackName(e.target.value)} aria-label="Track name" />

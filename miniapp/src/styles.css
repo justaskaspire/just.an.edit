@@ -17,3 +17,19 @@
   opacity: .72;
   font-size: 12px;
 }
+
+
+.caption-panel { gap: 12px; }
+.caption-list { display: grid; gap: 8px; }
+.caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border, #293447);
+  border-radius: 10px;
+}
+.caption-row > div { min-width: 0; display: grid; gap: 4px; }
+.caption-row b { overflow-wrap: anywhere; }
+.caption-row small { color: var(--muted, #94a3b8); }

@@ -1,9 +1,9 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Not yet implemented  
+**Implementation status:** Phases 1–4 complete; Phase 5 timeline system in progress  
 **Repository:** `justaskaspire/just.an.edit`  
-**Working branch:** `feature/foundation`
+**Current working branch:** `feature/timeline-system`
 
 This document records the decisions made for the first version of just.an.edit. It describes the intended product, not features that already exist.
 

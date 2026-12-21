@@ -232,6 +232,17 @@ class TimelineEditor:
         self._save(timeline, f"Added {kind.value} transition")
         return transition
 
+    def remove_transition(self, project_id: UUID, transition_id: UUID) -> None:
+        """Remove one saved transition and persist the updated timeline."""
+        timeline = self._load(project_id)
+        original_count = len(timeline.transitions)
+        timeline.transitions = [
+            item for item in timeline.transitions if item.id != transition_id
+        ]
+        if len(timeline.transitions) == original_count:
+            raise TimelineEditError("Transition does not exist on this timeline")
+        self._save(timeline, "Removed timeline transition")
+
     def affected_range_for_clip(
         self, project_id: UUID, clip_id: UUID
     ) -> tuple[float, float]:

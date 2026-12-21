@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from api.miniapp_auth import require_miniapp_owner
-from core.models import TrackKind, TransitionKind
+from core.models import CaptionPosition, TrackKind, TransitionKind
 from core.runtime import Runtime
 
 router = APIRouter(prefix="/api/miniapp", tags=["miniapp"])
@@ -49,6 +49,26 @@ class ClipAudioUpdate(BaseModel):
     audio_muted: bool | None = None
     audio_fade_in_seconds: float | None = Field(default=None, ge=0, le=60)
     audio_fade_out_seconds: float | None = Field(default=None, ge=0, le=60)
+
+
+class CaptionCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    start_seconds: float = Field(ge=0)
+    end_seconds: float = Field(gt=0)
+    position: CaptionPosition = CaptionPosition.BOTTOM
+    font_size: int = Field(default=28, ge=12, le=72)
+    text_color: str = Field(default="#FFFFFF", pattern=r"^#[0-9A-Fa-f]{6}$")
+    background_color: str | None = Field(default="#000000", pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+class CaptionUpdate(BaseModel):
+    text: str | None = Field(default=None, min_length=1, max_length=500)
+    start_seconds: float | None = Field(default=None, ge=0)
+    end_seconds: float | None = Field(default=None, gt=0)
+    position: CaptionPosition | None = None
+    font_size: int | None = Field(default=None, ge=12, le=72)
+    text_color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    background_color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class TransitionCreate(BaseModel):
@@ -208,6 +228,66 @@ async def update_clip_audio(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return clip.model_dump(mode="json")
+
+
+@router.post("/projects/{project_id}/captions", status_code=201)
+async def create_caption(
+    project_id: UUID,
+    payload: CaptionCreate,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        caption = runtime.timeline_editor.add_caption(
+            project_id, **payload.model_dump(mode="python")
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return caption.model_dump(mode="json")
+
+
+@router.patch("/projects/{project_id}/captions/{caption_id}")
+async def update_caption(
+    project_id: UUID,
+    caption_id: UUID,
+    payload: CaptionUpdate,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        caption = runtime.timeline_editor.update_caption(
+            project_id, caption_id,
+            **payload.model_dump(mode="python", exclude_unset=True)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return caption.model_dump(mode="json")
+
+
+@router.delete("/projects/{project_id}/captions/{caption_id}", status_code=204)
+async def delete_caption(
+    project_id: UUID,
+    caption_id: UUID,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        runtime.timeline_editor.remove_caption(project_id, caption_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return None
 
 
 @router.delete("/projects/{project_id}/clips/{clip_id}", status_code=204)

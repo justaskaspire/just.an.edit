@@ -45,17 +45,17 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 4 — Editing Engine (in progress)**  
-**Overall progress: 3 of 10 phases completed; Phase 4 in progress**  
-Phases 1–3 are complete in their working branches. Phase 2 was verified in the live Bothosting deployment: the private Telegram bot starts and responds to `/start`. Phase 3 is CI-verified on `feature/project-manager`; Phase 4 is being developed separately on `feature/editing-engine`.
+**Current phase: 5 — Timeline System (in progress)**  
+**Overall progress: 4 of 10 phases completed; Phase 5 in progress**  
+Phases 1–4 are complete. The private bot and initial FFmpeg renderer were verified on Fadehost. Phase 5 is being developed on `feature/timeline-system`; the currently deployed branch remains `feature/editing-engine` until the timeline branch passes CI and is deliberately deployed.
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
 | 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Completed — implementation and GitHub Actions tests passed |
-| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ✅ Completed — deployed on Bothosting; live `/start` response verified |
+| 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ✅ Completed — deployed on Fadehost; live `/start` response verified |
 | 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | ✅ Completed — project/media persistence, folders, duplication, autosave, revision restoration, startup recovery, Telegram project commands, and upload intake; GitHub Actions passed (59 tests) |
-| 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | 🟡 In progress — safe FFmpeg/FFprobe wrapper, sequential project renderer, owner-only /ffmpeg and /render commands, and integration tests added; host compatibility still unverified |
-| 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | ⚪ Not started |
+| 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ✅ Completed — FFmpeg, FFprobe, and libx264 verified on Fadehost; user confirmed successful single-clip and two-clip renders; CI passed |
+| 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | 🟡 In progress — validated multitrack models, frame-aware editing service, transitions, dependency ranges, autosaved revisions, and Telegram commands added; CI pending |
 | 6 | Audio & Captions | Handle original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | ⚪ Not started |
 | 7 | AI Editing Brain | Interpret instructions, analyze media creatively, plan stories, and generate structured editing timelines. | ⚪ Not started |
 | 8 | Creative Controls | Deliver conversational, advanced, and professional controls; support approval, revisions, and hybrid decisions. | ⚪ Not started |
@@ -90,7 +90,20 @@ The feature/editing-engine branch now contains an initial FFmpeg engine:
 - Sequential rendering protected by a process-local lock, persisted render-job status, and output re-probing before success.
 - Telegram /ffmpeg checks FFmpeg, FFprobe, and the required libx264 encoder separately; it reports whether this renderer is ready on the host. /render creates and attempts to deliver the rendered project video.
 
-The actual Bothosting installation has **not** been verified yet. The host must have both ffmpeg and ffprobe, a compatible H.264 encoder (libx264), enough temporary disk space, and enough CPU/time for the selected source files. The GitHub integration test exercises a real two-clip render when FFmpeg is present in the CI runner. Telegram delivery can still fail if the rendered file exceeds current platform or host transfer limits.
+Fadehost was checked live: the bot reported FFmpeg, FFprobe, and libx264 as FOUND and the render engine as READY. The user then confirmed successful delivery of a short single-clip render and a two-clip combined render. This verifies the basic workflow on Fadehost, not large-file performance or every codec/profile. Telegram delivery can still fail if an output exceeds current platform or host transfer limits.
+
+### Phase 5 implementation notes
+
+The `feature/timeline-system` branch adds:
+
+- A validated multitrack timeline graph with unique track/clip IDs and typed transition records.
+- Frame-rate-aware timeline operations: create tracks, add/move/trim/split/remove clips, and add transitions between overlapping clips on the same track.
+- Project ownership and media-kind checks before a clip can be placed on a track; source ranges are checked against known media duration.
+- Timeline duration recalculation, atomic timeline-plus-revision persistence, and cleanup of transitions when a connected clip is split or removed.
+- A dependency-range query that includes both clips participating in a transition.
+- Owner-only Telegram commands: `/track add`, `/timeline`, and `/timeline add|move|trim|split|remove|transition`.
+
+This phase currently edits and saves timeline data only. The existing `/render` command still uses the Phase 4 upload-order video concatenation path; timeline-aware FFmpeg rendering and visual timeline UI are not yet implemented.
 
 ### Status key
 
@@ -102,8 +115,8 @@ A phase is only marked complete after its implementation and tests are complete.
 
 ## Deployment configuration
 
-For the current combined FastAPI and Telegram polling process, the currently verified deployment remains on
-`feature/telegram-integration`. Phase 3 and Phase 4 working branches are not deployed. Switch the deployment branch only after a controlled deployment is explicitly approved. Run it with `python main.py`.
+For the current combined FastAPI and Telegram polling process, the currently verified deployment is on
+`feature/editing-engine`. The Phase 5 working branch is `feature/timeline-system` and is not deployed yet. Switch the deployment branch only after CI passes and a controlled deployment is explicitly approved. Run it with `python main.py`.
 
 Configure these environment variables in the hosting dashboard (never commit
 their values):

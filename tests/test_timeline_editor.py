@@ -287,3 +287,54 @@ def test_audio_controls_reject_image_clips(workspace):
     )
     with pytest.raises(TimelineEditError, match="only available"):
         editor.set_clip_audio(project.id, clip.id, audio_muted=True)
+
+
+
+def test_caption_crud_is_validated_and_saved_as_revisions(workspace):
+    database, _, editor, project, video, _ = workspace
+    track = editor.create_track(project.id, TrackKind.VIDEO, "Main")
+    editor.add_clip(
+        project.id, video.id, track.id,
+        timeline_start=0, source_in=0, source_out=8,
+    )
+
+    caption = editor.add_caption(
+        project.id,
+        text="Hello {world}",
+        start_seconds=1.0,
+        end_seconds=3.0,
+        position="top",
+        font_size=32,
+        text_color="#12ABEF",
+        background_color="#101010",
+    )
+    updated = editor.update_caption(
+        project.id, caption.id, text="Updated caption", end_seconds=4.0
+    )
+    saved = database.get_timeline(project.id).captions[0]
+
+    assert updated.text == "Updated caption"
+    assert saved.end_seconds == pytest.approx(4.0)
+    assert saved.position == "top"
+    assert database.list_revisions(project.id)[-1].note == "Updated caption"
+
+    editor.remove_caption(project.id, caption.id)
+    assert database.get_timeline(project.id).captions == []
+
+
+def test_caption_rejects_invalid_range_and_out_of_timeline_timing(workspace):
+    _, _, editor, project, video, _ = workspace
+    track = editor.create_track(project.id, TrackKind.VIDEO, "Main")
+    editor.add_clip(
+        project.id, video.id, track.id,
+        timeline_start=0, source_in=0, source_out=3,
+    )
+
+    with pytest.raises(TimelineEditError, match="end time"):
+        editor.add_caption(
+            project.id, text="Bad", start_seconds=2, end_seconds=1
+        )
+    with pytest.raises(TimelineEditError, match="inside the current timeline"):
+        editor.add_caption(
+            project.id, text="Too long", start_seconds=1, end_seconds=4
+        )

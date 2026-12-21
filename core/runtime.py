@@ -1,6 +1,7 @@
 """Shared application runtime initialization and project services."""
 
 from dataclasses import dataclass
+import time
 from pathlib import Path
 from uuid import UUID
 
@@ -44,9 +45,26 @@ class Runtime:
         (self.settings.data_dir / "media").mkdir(parents=True, exist_ok=True)
         Path(self.settings.database_path).parent.mkdir(parents=True, exist_ok=True)
         self.database.initialize()
+        self.cleanup_stale_temporary_files()
         active = self.project_manager.recover_projects()
         if active:
             self.active_project_id = active[0].id
+
+
+    def cleanup_stale_temporary_files(self, *, max_age_seconds: int = 24 * 60 * 60) -> int:
+        """Remove abandoned temporary upload files from previous process runs."""
+        temporary_dir = self.settings.data_dir / "tmp"
+        cutoff = time.time() - max_age_seconds
+        removed = 0
+        for path in temporary_dir.iterdir():
+            try:
+                if path.is_file() and not path.is_symlink() and path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                # A file may be busy or disappear during cleanup; leave it for a later pass.
+                continue
+        return removed
 
     def close(self) -> None:
         """Release runtime resources during application shutdown."""

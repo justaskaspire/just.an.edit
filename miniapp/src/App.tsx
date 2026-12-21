@@ -8,6 +8,8 @@ type Asset = {
 type Clip = {
   id: string; asset_id: string; timeline_start: number; source_in: number;
   source_out: number; playback_rate: number;
+  audio_volume: number; audio_muted: boolean;
+  audio_fade_in_seconds: number; audio_fade_out_seconds: number;
 };
 type Track = { id: string; name: string; kind: string; order: number; clips: Clip[] };
 type TimelineTransition = { id: string; track_id: string; from_clip_id: string; to_clip_id: string; kind: string; duration_seconds: number };
@@ -132,9 +134,9 @@ export default function App() {
     setProjectId(created.id);
   }, "Project created.");
 
-  const addTrack = (kind: "video" | "image") => run(async () => {
+  const addTrack = (kind: "video" | "image" | "audio") => run(async () => {
     if (!projectId) throw new Error("Choose a project first.");
-    const name = trackName.trim() || (kind === "video" ? "Video track" : "Image track");
+    const name = trackName.trim() || (kind === "video" ? "Video track" : kind === "image" ? "Image track" : "Audio track");
     const created = await api(`/api/miniapp/projects/${projectId}/tracks`, {
       method: "POST", body: JSON.stringify({ name, kind })
     });
@@ -162,6 +164,38 @@ export default function App() {
     });
     await loadWorkspace(projectId);
   }, "Clip added to timeline.");
+
+  const updateSelectedClipAudio = (settings: Record<string, number | boolean>, success: string) => run(async () => {
+    if (!selectedClip) return;
+    await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}/audio`, {
+      method: "PATCH", body: JSON.stringify(settings)
+    });
+    await loadWorkspace(projectId);
+  }, success);
+
+  const setSelectedClipVolume = () => {
+    if (!selectedClip) return;
+    const value = Number(prompt("Clip volume (0 = silent, 1 = original, 2 = double)", String(selectedClip.audio_volume ?? 1)));
+    if (!Number.isFinite(value) || value < 0 || value > 2) {
+      setError("Volume must be between 0 and 2.");
+      return;
+    }
+    updateSelectedClipAudio({ audio_volume: value }, "Clip volume updated.");
+  };
+
+  const setSelectedClipFades = () => {
+    if (!selectedClip) return;
+    const fadeIn = Number(prompt("Fade-in duration (seconds)", String(selectedClip.audio_fade_in_seconds ?? 0)));
+    const fadeOut = Number(prompt("Fade-out duration (seconds)", String(selectedClip.audio_fade_out_seconds ?? 0)));
+    if (!Number.isFinite(fadeIn) || !Number.isFinite(fadeOut) || fadeIn < 0 || fadeOut < 0) {
+      setError("Enter valid non-negative fade durations.");
+      return;
+    }
+    updateSelectedClipAudio({
+      audio_fade_in_seconds: fadeIn,
+      audio_fade_out_seconds: fadeOut
+    }, "Audio fades updated.");
+  };
 
   const removeSelectedClip = () => run(async () => {
     if (!selectedClip) return;
@@ -352,6 +386,7 @@ export default function App() {
               <input value={trackName} onChange={(e) => setTrackName(e.target.value)} aria-label="Track name" />
               <button onClick={() => addTrack("video")} disabled={busy}>＋ Video</button>
               <button onClick={() => addTrack("image")} disabled={busy}>＋ Image</button>
+              <button onClick={() => addTrack("audio")} disabled={busy}>＋ Audio</button>
             </div>
             <div className="transition-panel">
               <div><b>Clip transition</b><small>Only dissolve is currently supported by the renderer. Choose two overlapping clips on the same video track.</small></div>
@@ -376,7 +411,11 @@ export default function App() {
               <div><b>Selected transition</b><small>Dissolve · {selectedTransition.duration_seconds.toFixed(2)} seconds</small><small>Overlap: {formatPreciseTime(selectedTransition.start, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedTransition.end, workspace.timeline.frame_rate)}</small></div>
               <div className="inspector-actions"><button className="danger-button" onClick={removeSelectedTransition} disabled={busy}>Delete transition</button></div>
             </div>}
-            {selectedClip && <div className="clip-inspector">
+            {selectedClip && (() => {
+              const selectedTrack = workspace.timeline.tracks.find((track) => track.clips.some((clip) => clip.id === selectedClip.id));
+              const selectedMedia = workspace.media.find((asset) => asset.id === selectedClip.asset_id);
+              const hasAudioSource = selectedTrack?.kind === "audio" || (selectedTrack?.kind === "video" && selectedMedia?.kind === "video");
+              return <div className="clip-inspector">
               <div><b>Selected clip</b><small>{workspace.media.find((a) => a.id === selectedClip.asset_id)?.original_filename}</small><small>Timeline: {formatPreciseTime(selectedClip.timeline_start, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.timeline_start + (selectedClip.source_out - selectedClip.source_in) / selectedClip.playback_rate, workspace.timeline.frame_rate)}</small><small>Source: {formatPreciseTime(selectedClip.source_in, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.source_out, workspace.timeline.frame_rate)} · {workspace.timeline.frame_rate} fps</small></div>
               <div className="inspector-actions">
                 <button onClick={() => moveSelectedClip(Math.max(0, selectedClip.timeline_start - 1))} disabled={busy}>−1s</button>
@@ -385,12 +424,19 @@ export default function App() {
                 <button onClick={trimSelectedClip} disabled={busy}>Trim</button>
                 <button className="danger-button" onClick={removeSelectedClip} disabled={busy}>Delete</button>
               </div>
-            </div>}
+              {hasAudioSource && <div className="inspector-actions audio-actions">
+                <button onClick={() => updateSelectedClipAudio({ audio_muted: !selectedClip.audio_muted }, selectedClip.audio_muted ? "Clip audio unmuted." : "Clip audio muted.")} disabled={busy}>{selectedClip.audio_muted ? "Unmute audio" : "Mute audio"}</button>
+                <button onClick={setSelectedClipVolume} disabled={busy}>Volume: {(selectedClip.audio_volume ?? 1).toFixed(2)}×</button>
+                <button onClick={setSelectedClipFades} disabled={busy}>Set fades</button>
+                <small>Fade in: {(selectedClip.audio_fade_in_seconds ?? 0).toFixed(2)}s · Fade out: {(selectedClip.audio_fade_out_seconds ?? 0).toFixed(2)}s</small>
+              </div>}
+            </div>;
+            })()}
           </section>
         </>
       ) : <div className="loading-state">Opening project…</div>}
 
-      <footer><span>just.an.edit</span><span>Phase 5 · Timeline workspace</span></footer>
+      <footer><span>just.an.edit</span><span>Phase 6 · Audio & captions</span></footer>
       {busy && <div className="busy-indicator">Saving changes…</div>}
     </main>
   );

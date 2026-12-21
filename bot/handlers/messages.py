@@ -1,11 +1,12 @@
 """Owner-only Telegram handlers for project management and media intake."""
 
+import asyncio
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import Message
+from aiogram.types import FSInputFile, Message
 
 from bot.security import is_owner
 from core.models import MediaKind, ProjectStatus
@@ -60,6 +61,8 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/media — list active project media\n"
             "/revisions — list saved timeline revisions\n"
             "/restore <number> — restore a saved timeline revision\n"
+            "/render — render all videos in the active project\n"
+            "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"
             "/help — show commands\n\n"
             "Send a video, photo, or audio file to add it to the active project."
@@ -268,6 +271,47 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             f"Restored revision #{revision_number} as a new saved revision. "
             f"Timeline frame rate: {timeline.frame_rate} fps."
         )
+
+    @router.message(Command("ffmpeg"))
+    async def ffmpeg_status(message: Message) -> None:
+        if not await allowed(message):
+            return
+        try:
+            version = await asyncio.to_thread(runtime.render_service.ffmpeg.version)
+        except Exception as exc:
+            await message.answer(f"Editing engine unavailable: {exc}")
+            return
+        await message.answer(f"Editing engine ready.\\n{version}")
+
+    @router.message(Command("render"))
+    async def render_project(message: Message) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        if project is None:
+            await message.answer("Create or select a project first.")
+            return
+        assets = runtime.media_library.list_media(project.id)
+        await message.answer("Render queued. Preparing and checking your video clips…")
+        try:
+            job, output = await asyncio.to_thread(
+                runtime.render_service.render_project, project, assets
+            )
+        except Exception as exc:
+            await message.answer(f"Render failed: {type(exc).__name__}: {exc}")
+            return
+        size_mb = output.stat().st_size / (1024 * 1024)
+        try:
+            await message.answer_video(
+                FSInputFile(output),
+                caption=f"Render complete — {project.title}\\nSize: {size_mb:.1f} MiB",
+                supports_streaming=True,
+            )
+        except Exception as exc:
+            await message.answer(
+                "The render completed and is saved on the host, but Telegram could not "
+                f"deliver it ({type(exc).__name__}). Output size: {size_mb:.1f} MiB."
+            )
 
     @router.message(Command("status"))
     async def status(message: Message) -> None:

@@ -349,3 +349,70 @@ def test_real_ffmpeg_composites_image_track_over_video(workspace):
     assert before[0] > 150 and before[2] < 100
     assert during[2] > 150 and during[0] < 100
     assert after[0] > 150 and after[2] < 100
+
+
+def test_real_ffmpeg_mixes_source_and_dedicated_audio_tracks(workspace):
+    import json
+
+    ffmpeg_path, ffprobe_path = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg_path or not ffprobe_path:
+        pytest.skip("FFmpeg/FFprobe are not installed in this test environment")
+
+    root, database, storage, _, project, library, _ = workspace
+    video_path = root / "video-with-audio.mp4"
+    music_path = root / "music.wav"
+    subprocess.run(
+        [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "color=c=red:s=160x90:r=15:d=3",
+         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=3",
+         "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", str(video_path)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    subprocess.run(
+        [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=3",
+         str(music_path)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    video_asset = library.add_media_file(
+        project.id, video_path, original_filename="video-with-audio.mp4",
+        kind=MediaKind.VIDEO, mime_type="video/mp4",
+    )
+    audio_asset = library.add_media_file(
+        project.id, music_path, original_filename="music.wav",
+        kind=MediaKind.AUDIO, mime_type="audio/wav",
+    )
+    editor = TimelineEditor(database)
+    video_track = editor.create_track(project.id, TrackKind.VIDEO, "Video")
+    audio_track = editor.create_track(project.id, TrackKind.AUDIO, "Music")
+    editor.add_clip(
+        project.id, video_asset.id, video_track.id,
+        timeline_start=0, source_in=0, source_out=3,
+    )
+    music_clip = editor.add_clip(
+        project.id, audio_asset.id, audio_track.id,
+        timeline_start=0.5, source_in=0, source_out=2.5,
+    )
+    editor.set_clip_audio(
+        project.id, music_clip.id,
+        audio_volume=0.35,
+        audio_fade_in_seconds=0.25,
+        audio_fade_out_seconds=0.25,
+    )
+
+    renderer = ProjectRenderService(
+        database, storage, root / "renders",
+        FFmpeg(ffmpeg_path, ffprobe_path, timeout_seconds=90),
+    )
+    job, output = renderer.render_project(project, [video_asset, audio_asset])
+    probe = subprocess.run(
+        [ffprobe_path, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(output)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    payload = json.loads(probe.stdout)
+    streams = payload["streams"]
+    assert job.status == "succeeded"
+    assert any(stream.get("codec_type") == "video" for stream in streams)
+    assert any(stream.get("codec_type") == "audio" for stream in streams)
+    assert float(payload["format"]["duration"]) == pytest.approx(3.0, abs=0.2)

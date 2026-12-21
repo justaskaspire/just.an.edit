@@ -11,6 +11,8 @@ from core.models.entities import (
     RenderJob,
     RenderStatus,
     Timeline,
+    TimelineTransition,
+    TransitionKind,
     Track,
     TrackKind,
 )
@@ -26,6 +28,8 @@ __all__ = [
     "RenderJob",
     "RenderStatus",
     "Timeline",
+    "TimelineTransition",
+    "TransitionKind",
     "Track",
     "TrackKind",
 ]

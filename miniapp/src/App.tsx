@@ -261,7 +261,7 @@ export default function App() {
                         if(!gesture) return;
                         setClipGesture(null);
                         run(async()=>{
-                          if(gesture.mode==="move" || Math.abs(gesture.draftTimeline-gesture.startTimeline)>0.001) {
+                          if(Math.abs(gesture.draftTimeline-gesture.startTimeline)>0.001) {
                             await api(`/api/miniapp/projects/${projectId}/clips/${clip.id}/position`,{method:"PATCH",body:JSON.stringify({timeline_start:gesture.draftTimeline})});
                           }
                           if(gesture.mode!=="move" && (Math.abs(gesture.draftIn-gesture.sourceIn)>0.001 || Math.abs(gesture.draftOut-gesture.sourceOut)>0.001)) {

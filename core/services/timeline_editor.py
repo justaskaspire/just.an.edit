@@ -9,6 +9,7 @@ from uuid import UUID
 
 from core.database import Database
 from core.models import (
+    Caption,
     Clip,
     MediaKind,
     ProjectStatus,
@@ -291,3 +292,76 @@ class TimelineEditor:
             min(item.timeline_start for item in related),
             max(item.timeline_start + item.timeline_duration for item in related),
         )
+
+
+    def add_caption(
+        self,
+        project_id: UUID,
+        *,
+        text: str,
+        start_seconds: float,
+        end_seconds: float,
+        position: str = "bottom",
+        font_size: int = 28,
+        text_color: str = "#FFFFFF",
+        background_color: str | None = "#000000",
+    ) -> Caption:
+        """Add a timed caption to the project timeline."""
+        timeline = self._load(project_id)
+        try:
+            caption = Caption(
+                text=text.strip(),
+                start_seconds=self._snap(start_seconds, timeline.frame_rate),
+                end_seconds=self._snap(end_seconds, timeline.frame_rate),
+                position=position,
+                font_size=font_size,
+                text_color=text_color,
+                background_color=background_color,
+            )
+        except ValueError as exc:
+            raise TimelineEditError(str(exc)) from exc
+        if caption.end_seconds > timeline.duration_seconds + 1e-6:
+            raise TimelineEditError("Caption timing must fit inside the current timeline duration")
+        timeline.captions.append(caption)
+        self._save(timeline, "Added caption")
+        return caption
+
+    def update_caption(
+        self, project_id: UUID, caption_id: UUID, **settings: str | float | int | None
+    ) -> Caption:
+        """Update a caption atomically and persist a timeline revision."""
+        allowed = {
+            "text", "start_seconds", "end_seconds", "position",
+            "font_size", "text_color", "background_color",
+        }
+        if not settings or not set(settings).issubset(allowed):
+            raise TimelineEditError("Provide one or more supported caption settings")
+        timeline = self._load(project_id)
+        current = next((item for item in timeline.captions if item.id == caption_id), None)
+        if current is None:
+            raise TimelineEditError("Caption does not exist on this timeline")
+        values = dict(settings)
+        if "text" in values and isinstance(values["text"], str):
+            values["text"] = values["text"].strip()
+        for key in ("start_seconds", "end_seconds"):
+            if key in values:
+                values[key] = self._snap(float(values[key]), timeline.frame_rate)
+        try:
+            updated = Caption.model_validate({**current.model_dump(mode="python"), **values})
+        except (TypeError, ValueError) as exc:
+            raise TimelineEditError(str(exc)) from exc
+        if updated.end_seconds > timeline.duration_seconds + 1e-6:
+            raise TimelineEditError("Caption timing must fit inside the current timeline duration")
+        index = timeline.captions.index(current)
+        timeline.captions[index] = updated
+        self._save(timeline, "Updated caption")
+        return updated
+
+    def remove_caption(self, project_id: UUID, caption_id: UUID) -> None:
+        """Remove a caption and persist the timeline revision."""
+        timeline = self._load(project_id)
+        caption = next((item for item in timeline.captions if item.id == caption_id), None)
+        if caption is None:
+            raise TimelineEditError("Caption does not exist on this timeline")
+        timeline.captions.remove(caption)
+        self._save(timeline, "Removed caption")

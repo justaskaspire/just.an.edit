@@ -70,7 +70,7 @@ class FFmpeg:
                     [self.ffmpeg_path, "-hide_banner", "-encoders"], timeout=20
                 ).stdout
                 result["libx264_found"] = any(
-                    line.split()[-1] == "libx264"
+                    len(line.split()) > 1 and line.split()[1] == "libx264"
                     for line in encoders.splitlines()
                     if line.strip() and "libx264" in line
                 )

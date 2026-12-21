@@ -256,6 +256,26 @@ def test_owner_can_create_dissolve_transition_and_reject_unsupported_kind(tmp_pa
         assert created.status_code == 201
         assert created.json()["kind"] == "dissolve"
         assert created.json()["duration_seconds"] == 1
+        transition_id = created.json()["id"]
+
+        timeline = client.get(
+            f"/api/miniapp/projects/{project_id}/timeline",
+            headers=headers,
+        )
+        assert timeline.status_code == 200
+        assert len(timeline.json()["timeline"]["transitions"]) == 1
+        assert timeline.json()["timeline"]["transitions"][0]["id"] == transition_id
+
+        removed = client.delete(
+            f"/api/miniapp/projects/{project_id}/transitions/{transition_id}",
+            headers=headers,
+        )
+        assert removed.status_code == 204
+        timeline_after_delete = client.get(
+            f"/api/miniapp/projects/{project_id}/timeline",
+            headers=headers,
+        )
+        assert timeline_after_delete.json()["timeline"]["transitions"] == []
 
         unsupported = client.post(
             f"/api/miniapp/projects/{project_id}/transitions",

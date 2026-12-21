@@ -180,3 +180,25 @@ def test_add_media_normalizes_windows_client_path(library):
         kind=MediaKind.IMAGE,
     )
     assert asset.original_filename == "image.png"
+
+
+def test_add_media_file_adopts_downloaded_upload(library, tmp_path):
+    from core.models import Project
+
+    database, media = library
+    project = Project(title="Adopt upload")
+    database.save_project(project)
+    temporary = tmp_path / "telegram-download.mp4"
+    temporary.write_bytes(b"video-data")
+
+    asset = media.add_media_file(
+        project.id,
+        temporary,
+        original_filename="video.mp4",
+        kind=MediaKind.VIDEO,
+        mime_type="video/mp4",
+    )
+
+    assert not temporary.exists()
+    assert (media.storage.root / asset.storage_key).read_bytes() == b"video-data"
+    assert media.list_media(project.id) == [asset]

@@ -395,3 +395,77 @@ def test_owner_can_update_clip_audio_settings(tmp_path):
             headers=headers,
         )
         assert invalid.status_code == 422
+
+
+
+def test_owner_can_create_update_and_delete_timed_captions(tmp_path):
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects",
+            json={"title": "Caption API test"},
+            headers=headers,
+        ).json()
+        project_id = project["id"]
+        asset = MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.VIDEO,
+            original_filename="sample.mp4",
+            storage_key="test/sample.mp4",
+            size_bytes=100,
+            duration_seconds=8,
+        )
+        client.app.state.runtime.database.save_media_asset(asset)
+        track = client.post(
+            f"/api/miniapp/projects/{project_id}/tracks",
+            json={"name": "Video 1", "kind": "video"},
+            headers=headers,
+        ).json()
+        clip = client.post(
+            f"/api/miniapp/projects/{project_id}/clips",
+            json={
+                "asset_id": str(asset.id), "track_id": track["id"],
+                "timeline_start": 0, "source_in": 0, "source_out": 8,
+            },
+            headers=headers,
+        ).json()
+
+        created = client.post(
+            f"/api/miniapp/projects/{project_id}/captions",
+            json={
+                "text": "Hello world", "start_seconds": 1, "end_seconds": 3,
+                "position": "top", "font_size": 32, "text_color": "#12ABEF",
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+        caption_id = created.json()["id"]
+
+        updated = client.patch(
+            f"/api/miniapp/projects/{project_id}/captions/{caption_id}",
+            json={"text": "Updated", "position": "center"},
+            headers=headers,
+        )
+        assert updated.status_code == 200
+        assert updated.json()["text"] == "Updated"
+        assert updated.json()["position"] == "center"
+
+        timeline = client.get(
+            f"/api/miniapp/projects/{project_id}/timeline",
+            headers=headers,
+        )
+        assert timeline.json()["timeline"]["captions"][0]["id"] == caption_id
+
+        removed = client.delete(
+            f"/api/miniapp/projects/{project_id}/captions/{caption_id}",
+            headers=headers,
+        )
+        assert removed.status_code == 204
+
+        invalid = client.post(
+            f"/api/miniapp/projects/{project_id}/captions",
+            json={"text": "Out of bounds", "start_seconds": 7, "end_seconds": 9},
+            headers=headers,
+        )
+        assert invalid.status_code == 422

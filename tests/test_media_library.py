@@ -165,3 +165,18 @@ def test_duplicate_project_cleans_copied_files_if_bundle_save_fails(library, mon
     copied_files = list((media.storage.root / "projects").glob("*/media/*"))
     assert len(copied_files) == 1
     assert copied_files[0].name == asset.storage_key.split("/")[-1]
+
+
+def test_add_media_normalizes_windows_client_path(library):
+    from core.models import Project
+
+    database, media = library
+    project = Project(title="Windows filename")
+    database.save_project(project)
+    asset = media.add_media(
+        project.id,
+        BytesIO(b"x"),
+        original_filename=r"C:\\private\\folder\\image.png",
+        kind=MediaKind.IMAGE,
+    )
+    assert asset.original_filename == "image.png"

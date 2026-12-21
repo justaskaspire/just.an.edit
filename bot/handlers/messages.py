@@ -63,6 +63,8 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/restore <number> — restore a saved timeline revision\n"
             "/render — render all videos in the active project\n"
             "/ffmpeg — check FFmpeg availability\n"
+            "/render — render all videos in the active project\n"
+            "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"
             "/help — show commands\n\n"
             "Send a video, photo, or audio file to add it to the active project."
@@ -281,7 +283,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         except Exception as exc:
             await message.answer(f"Editing engine unavailable: {exc}")
             return
-        await message.answer(f"Editing engine ready.\\n{version}")
+        await message.answer(f"Editing engine ready.\n{version}")
 
     @router.message(Command("render"))
     async def render_project(message: Message) -> None:
@@ -304,7 +306,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         try:
             await message.answer_video(
                 FSInputFile(output),
-                caption=f"Render complete — {project.title}\\nSize: {size_mb:.1f} MiB",
+                caption=f"Render complete — {project.title}\nSize: {size_mb:.1f} MiB",
                 supports_streaming=True,
             )
         except Exception as exc:

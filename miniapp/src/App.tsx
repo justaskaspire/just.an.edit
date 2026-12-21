@@ -44,6 +44,7 @@ export default function App() {
   const [selectedTrackId, setSelectedTrackId] = useState("");
   const [selectedClip, setSelectedClip] = useState<Clip | null>(null);
   const [clipGesture, setClipGesture] = useState<{id:string;mode:"move"|"left"|"right";startX:number;laneWidth:number;startTimeline:number;sourceIn:number;sourceOut:number;draftTimeline:number;draftIn:number;draftOut:number}|null>(null);
+  const [timelineZoom, setTimelineZoom] = useState(1);
   const [newTitle, setNewTitle] = useState("");
   const [trackName, setTrackName] = useState("Video 1");
   const [busy, setBusy] = useState(false);
@@ -222,9 +223,11 @@ export default function App() {
           <section className="panel timeline-panel">
             <div className="panel-heading"><div><div className="section-kicker">EDITING</div><h2>Timeline</h2></div><span className="count-pill">{workspace.timeline.tracks.length} tracks</span></div>
             <p className="timeline-hint">Tap a track to target it, then add compatible media from the library.</p>
-            <div className="timeline-ruler"><span>00:00</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
-            {workspace.timeline.tracks.length === 0 ? <div className="timeline-empty">Add a video or image track to start arranging clips.</div> : (
-              <div className="track-list">
+            <div className="timeline-zoom"><span>Timeline zoom</span><div><button onClick={() => setTimelineZoom((value) => Math.max(1, Number((value - 0.5).toFixed(1))))} disabled={timelineZoom <= 1}>−</button><b>{Math.round(timelineZoom * 100)}%</b><button onClick={() => setTimelineZoom((value) => Math.min(4, Number((value + 0.5).toFixed(1))))} disabled={timelineZoom >= 4}>＋</button><button onClick={() => setTimelineZoom(1)} disabled={timelineZoom === 1}>Reset</button></div></div>
+            <div className="timeline-scroll">
+              <div className="timeline-ruler" style={{ width: `${timelineZoom * 100}%` }}>{Array.from({ length: 5 }, (_, index) => <span key={index}>{formatTime(duration * index / 4)}</span>)}</div>
+              {workspace.timeline.tracks.length === 0 ? <div className="timeline-empty">Add a video or image track to start arranging clips.</div> : (
+              <div className="track-list" style={{ width: `${timelineZoom * 100}%` }}>
               {[...workspace.timeline.tracks].sort((a,b) => a.order-b.order).map((track) => (
                 <div className={`track-row ${selectedTrackId === track.id ? "selected-track" : ""}`} key={track.id} onClick={() => setSelectedTrackId(track.id)}>
                   <div className="track-label"><b>{track.name}</b><small>{track.kind}</small></div>
@@ -280,6 +283,7 @@ export default function App() {
               ))}
             </div>
             )}
+            </div>
             {selectedTrackId && <div className="selected-track-note">Target track: {workspace.timeline.tracks.find((track) => track.id === selectedTrackId)?.name || "None"}</div>}
             <div className="track-tools">
               <input value={trackName} onChange={(e) => setTrackName(e.target.value)} aria-label="Track name" />

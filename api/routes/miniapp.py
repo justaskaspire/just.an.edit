@@ -1,12 +1,13 @@
 """Authenticated API endpoints used by the Telegram Mini App."""
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from api.miniapp_auth import require_miniapp_owner
-from core.models import TrackKind
+from core.models import TrackKind, TransitionKind
 from core.runtime import Runtime
 
 router = APIRouter(prefix="/api/miniapp", tags=["miniapp"])
@@ -41,6 +42,13 @@ class ClipTrim(BaseModel):
 
 class ClipSplit(BaseModel):
     timeline_position: float = Field(ge=0)
+
+
+class TransitionCreate(BaseModel):
+    from_clip_id: UUID
+    to_clip_id: UUID
+    kind: Literal["dissolve"]
+    duration_seconds: float = Field(gt=0, le=10)
 
 
 def _runtime(request: Request) -> Runtime:
@@ -211,3 +219,27 @@ async def split_clip(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"left": left.model_dump(mode="json"), "right": right.model_dump(mode="json")}
+
+
+@router.post("/projects/{project_id}/transitions", status_code=201)
+async def create_transition(
+    project_id: UUID,
+    payload: TransitionCreate,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        transition = runtime.timeline_editor.add_transition(
+            project_id,
+            payload.from_clip_id,
+            payload.to_clip_id,
+            kind=TransitionKind.DISSOLVE,
+            duration_seconds=payload.duration_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return transition.model_dump(mode="json")

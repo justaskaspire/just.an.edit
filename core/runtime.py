@@ -10,6 +10,7 @@ from core.database import Database
 from core.services.media_library import MediaLibrary
 from core.services.media_storage import MediaStorage
 from core.services.project_manager import ProjectManager
+from editor.ffmpeg import RenderService
 
 
 @dataclass(slots=True)
@@ -21,6 +22,7 @@ class Runtime:
     media_storage: MediaStorage
     media_library: MediaLibrary
     project_manager: ProjectManager
+    render_service: RenderService
     active_project_id: UUID | None = None
 
     @classmethod
@@ -36,6 +38,7 @@ class Runtime:
             media_storage=storage,
             media_library=MediaLibrary(database, storage),
             project_manager=ProjectManager(database),
+            render_service=RenderService(database, storage, settings.data_dir / "rendered"),
         )
 
     def initialize(self) -> None:
@@ -43,13 +46,13 @@ class Runtime:
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)
         (self.settings.data_dir / "tmp").mkdir(parents=True, exist_ok=True)
         (self.settings.data_dir / "media").mkdir(parents=True, exist_ok=True)
+        (self.settings.data_dir / "rendered").mkdir(parents=True, exist_ok=True)
         Path(self.settings.database_path).parent.mkdir(parents=True, exist_ok=True)
         self.database.initialize()
         self.cleanup_stale_temporary_files()
         active = self.project_manager.recover_projects()
         if active:
             self.active_project_id = active[0].id
-
 
     def cleanup_stale_temporary_files(self, *, max_age_seconds: int = 24 * 60 * 60) -> int:
         """Remove abandoned temporary upload files from previous process runs."""
@@ -62,7 +65,6 @@ class Runtime:
                     path.unlink()
                     removed += 1
             except OSError:
-                # A file may be busy or disappear during cleanup; leave it for a later pass.
                 continue
         return removed
 

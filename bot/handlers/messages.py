@@ -63,8 +63,6 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/restore <number> — restore a saved timeline revision\n"
             "/render — render all videos in the active project\n"
             "/ffmpeg — check FFmpeg availability\n"
-            "/render — render all videos in the active project\n"
-            "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"
             "/help — show commands\n\n"
             "Send a video, photo, or audio file to add it to the active project."

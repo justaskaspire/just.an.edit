@@ -46,14 +46,14 @@ This is the intended architecture, not a claim that these components have alread
 ## Development roadmap & progress
 
 **Current phase: 3 — Project Manager**  
-**Overall progress: 2 of 10 phases completed**  
+**Overall progress: 2 of 10 phases completed; Phase 3 implementation complete, CI verification pending**  
 Phases 1 and 2 are complete. Phase 2 was verified in the live Bothosting deployment: the private Telegram bot starts and responds to `/start`. Phase 3 implementation is now underway on `feature/project-manager`.
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
 | 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Completed — implementation and GitHub Actions tests passed |
 | 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ✅ Completed — deployed on Bothosting; live `/start` response verified |
-| 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | 🟡 In progress — project/media persistence, folders, autosave, revision recovery, and independent-media project duplication implemented; Phase 3 CI verification pending |
+| 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | 🟡 Implementation complete — project/media persistence, folders, duplication, autosave, revision restoration, startup recovery, Telegram project commands, and upload intake implemented; final CI verification pending |
 | 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Not started |
 | 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | ⚪ Not started |
 | 6 | Audio & Captions | Handle original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | ⚪ Not started |
@@ -61,6 +61,23 @@ Phases 1 and 2 are complete. Phase 2 was verified in the live Bothosting deploym
 | 8 | Creative Controls | Deliver conversational, advanced, and professional controls; support approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Add richer effects, color grading, keyframes, visual styles, and advanced creative capabilities. | ⚪ Not started |
 | 10 | Optimization & Release | Add intelligent render reuse, resource monitoring, quality checks, recovery, security, testing, and deployment readiness. | ⚪ Not started |
+
+
+### Phase 3 implementation notes
+
+The current `feature/project-manager` branch includes:
+
+- SQLite-backed projects, folders, media metadata, timelines, and revision history.
+- Filesystem media storage with generated storage keys, streaming writes, size limits, path containment checks, and atomic file operations.
+- Telegram commands for creating, listing, selecting, duplicating, archiving, and organizing projects.
+- Telegram photo, video, and audio intake into the selected project. Uploads are first downloaded to a temporary file, then atomically moved into project storage to avoid a second full-size disk copy.
+- Timeline autosaves stored atomically with numbered revision snapshots; older revisions can be restored without erasing newer history.
+- Startup recovery rebuilds missing timeline state from the latest saved revision and creates an initial recovery snapshot for older projects without revisions.
+- Temporary upload files left by interrupted process runs are cleaned at startup when older than 24 hours. Original project media is not automatically deleted.
+
+Telegram project commands: `/new`, `/projects`, `/open`, `/duplicate`, `/archive`, `/folder`, `/folders`, `/move`, `/media`, `/revisions`, and `/restore`.
+
+The configured per-file media cap defaults to 512 MiB and can be changed with `MAX_MEDIA_BYTES`. Actual uploads remain subject to Telegram download restrictions and the hosting provider's disk, memory, and network limits; successful local storage does not guarantee every Telegram file can be downloaded on the current host.
 
 ### Status key
 

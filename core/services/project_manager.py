@@ -112,14 +112,20 @@ class ProjectManager:
         self, timeline: Timeline, *, note: str | None = None
     ) -> ProjectRevision:
         """Save current timeline state and append a recoverable revision."""
-        if self.database.get_project(timeline.project_id) is None:
+        project = self.database.get_project(timeline.project_id)
+        if project is None:
             raise ValueError("Project does not exist")
+        if project.status != ProjectStatus.ACTIVE:
+            raise ValueError("Archived projects cannot be edited")
         return self.database.save_timeline_revision(timeline, note=note)
 
     def restore_revision(
         self, project_id: UUID, revision_number: int
     ) -> Timeline:
         """Restore a prior timeline as a new revision, preserving history."""
+        project = self.database.get_project(project_id)
+        if project is None or project.status != ProjectStatus.ACTIVE:
+            raise ValueError("An active project is required")
         revision = self.database.get_revision(project_id, revision_number)
         if revision is None:
             raise ValueError("Revision does not exist")

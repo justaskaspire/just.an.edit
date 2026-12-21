@@ -28,6 +28,16 @@ const api = async (path: string, init: RequestInit = {}) => {
   return response.json();
 };
 
+const snapToFrame = (seconds: number, frameRate: number) => {
+  const fps = Number.isFinite(frameRate) && frameRate > 0 ? frameRate : 30;
+  return Math.max(0, Math.round(seconds * fps) / fps);
+};
+const formatPreciseTime = (seconds: number, frameRate: number) => {
+  const safe = Math.max(0, seconds || 0);
+  const fps = Number.isFinite(frameRate) && frameRate > 0 ? frameRate : 30;
+  const frames = Math.round((safe - Math.floor(safe)) * fps);
+  return `${formatTime(safe)}.${frames.toString().padStart(2, "0")}f`;
+};
 const formatTime = (seconds: number) => {
   const safe = Math.max(0, seconds || 0);
   return `${Math.floor(safe / 60).toString().padStart(2, "0")}:${Math.floor(safe % 60).toString().padStart(2, "0")}`;
@@ -139,15 +149,16 @@ export default function App() {
   const moveSelectedClip = (seconds: number) => run(async () => {
     if (!selectedClip) return;
     await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}/position`, {
-      method: "PATCH", body: JSON.stringify({ timeline_start: seconds })
+      method: "PATCH", body: JSON.stringify({ timeline_start: snapToFrame(seconds, workspace?.timeline.frame_rate ?? 30) })
     });
     await loadWorkspace(projectId);
   }, "Clip position updated.");
 
   const splitSelectedClip = () => run(async () => {
     if (!selectedClip) return;
-    const splitAt = selectedClip.timeline_start +
-      ((selectedClip.source_out - selectedClip.source_in) / selectedClip.playback_rate) / 2;
+    const splitAt = snapToFrame(selectedClip.timeline_start +
+      ((selectedClip.source_out - selectedClip.source_in) / selectedClip.playback_rate) / 2,
+      workspace?.timeline.frame_rate ?? 30);
     await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}/split`, {
       method: "POST", body: JSON.stringify({ timeline_position: splitAt })
     });
@@ -160,7 +171,7 @@ export default function App() {
     const sourceOut = Number(prompt("New source-out time (seconds)", String(selectedClip.source_out)));
     if (!Number.isFinite(sourceIn) || !Number.isFinite(sourceOut)) throw new Error("Enter valid times.");
     await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}/trim`, {
-      method: "PATCH", body: JSON.stringify({ source_in: sourceIn, source_out: sourceOut })
+      method: "PATCH", body: JSON.stringify({ source_in: snapToFrame(sourceIn, workspace?.timeline.frame_rate ?? 30), source_out: snapToFrame(sourceOut, workspace?.timeline.frame_rate ?? 30) })
     });
     await loadWorkspace(projectId);
   }, "Clip trimmed.");
@@ -250,14 +261,14 @@ export default function App() {
                         if (!gesture) return;
                         const delta=(event.clientX-gesture.startX)/gesture.laneWidth*duration;
                         const rate=clip.playback_rate || 1;
-                        if(gesture.mode==="move") setClipGesture(g=>g?{...g,draftTimeline:Math.max(0,g.startTimeline+delta)}:g);
+                        if(gesture.mode==="move") setClipGesture(g=>g?{...g,draftTimeline:snapToFrame(g.startTimeline+delta,workspace.timeline.frame_rate)}:g);
                         if(gesture.mode==="left") {
-                          const nextIn=Math.max(0,Math.min(gesture.sourceOut-0.05,gesture.sourceIn+delta*rate));
-                          setClipGesture(g=>g?{...g,draftIn:nextIn,draftTimeline:g.startTimeline+(nextIn-g.sourceIn)/rate}:g);
+                          const nextIn=snapToFrame(Math.max(0,Math.min(gesture.sourceOut-1/workspace.timeline.frame_rate,gesture.sourceIn+delta*rate)),workspace.timeline.frame_rate);
+                          setClipGesture(g=>g?{...g,draftIn:nextIn,draftTimeline:snapToFrame(g.startTimeline+(nextIn-g.sourceIn)/rate,workspace.timeline.frame_rate)}:g);
                         }
                         if(gesture.mode==="right") {
                           const maxOut=asset?.duration_seconds ?? Number.POSITIVE_INFINITY;
-                          const nextOut=Math.max(gesture.sourceIn+0.05,Math.min(maxOut,gesture.sourceOut+delta*rate));
+                          const nextOut=snapToFrame(Math.max(gesture.sourceIn+1/workspace.timeline.frame_rate,Math.min(maxOut,gesture.sourceOut+delta*rate)),workspace.timeline.frame_rate);
                           setClipGesture(g=>g?{...g,draftOut:nextOut}:g);
                         }
                       }} onPointerUp={() => {
@@ -291,7 +302,7 @@ export default function App() {
               <button onClick={() => addTrack("image")} disabled={busy}>＋ Image</button>
             </div>
             {selectedClip && <div className="clip-inspector">
-              <div><b>Selected clip</b><small>{workspace.media.find((a) => a.id === selectedClip.asset_id)?.original_filename}</small></div>
+              <div><b>Selected clip</b><small>{workspace.media.find((a) => a.id === selectedClip.asset_id)?.original_filename}</small><small>Timeline: {formatPreciseTime(selectedClip.timeline_start, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.timeline_start + (selectedClip.source_out - selectedClip.source_in) / selectedClip.playback_rate, workspace.timeline.frame_rate)}</small><small>Source: {formatPreciseTime(selectedClip.source_in, workspace.timeline.frame_rate)} → {formatPreciseTime(selectedClip.source_out, workspace.timeline.frame_rate)} · {workspace.timeline.frame_rate} fps</small></div>
               <div className="inspector-actions">
                 <button onClick={() => moveSelectedClip(Math.max(0, selectedClip.timeline_start - 1))} disabled={busy}>−1s</button>
                 <button onClick={() => moveSelectedClip(selectedClip.timeline_start + 1)} disabled={busy}>＋1s</button>

@@ -47,3 +47,42 @@ def test_delete_is_safe_and_reports_missing_files(tmp_path):
 
     assert storage.delete(key) is True
     assert storage.delete(key) is False
+
+
+def test_adopt_file_moves_temp_upload_without_leaving_source(tmp_path):
+    from uuid import uuid4
+
+    storage = MediaStorage(tmp_path / "storage")
+    source = tmp_path / "tmp-upload.mp4"
+    source.write_bytes(b"downloaded-video")
+
+    key, size = storage.adopt_file(
+        uuid4(), source, original_filename="clip.mp4"
+    )
+
+    assert size == len(b"downloaded-video")
+    assert not source.exists()
+    assert storage.resolve(key).read_bytes() == b"downloaded-video"
+
+
+def test_adopt_file_rejects_oversized_temp_upload(tmp_path):
+    from uuid import uuid4
+
+    storage = MediaStorage(tmp_path / "storage", max_bytes=3)
+    source = tmp_path / "large.bin"
+    source.write_bytes(b"four")
+
+    with pytest.raises(MediaStorageError, match="exceeds"):
+        storage.adopt_file(uuid4(), source, original_filename="large.bin")
+
+    assert source.exists()
+
+
+def test_save_stream_rejects_invalid_chunk_size(tmp_path):
+    from uuid import uuid4
+
+    storage = MediaStorage(tmp_path / "storage")
+    with pytest.raises(ValueError, match="chunk_size"):
+        storage.save_stream(
+            uuid4(), BytesIO(b"x"), original_filename="x.bin", chunk_size=0
+        )

@@ -100,11 +100,17 @@ class Clip(DomainModel):
     source_in: float = Field(default=0, ge=0)
     source_out: float = Field(gt=0)
     playback_rate: float = Field(default=1.0, gt=0, le=16)
+    audio_volume: float = Field(default=1.0, ge=0, le=2)
+    audio_muted: bool = False
+    audio_fade_in_seconds: float = Field(default=0, ge=0, le=60)
+    audio_fade_out_seconds: float = Field(default=0, ge=0, le=60)
 
     @model_validator(mode="after")
     def validate_source_range(self) -> "Clip":
         if self.source_out <= self.source_in:
             raise ValueError("source_out must be greater than source_in")
+        if self.audio_fade_in_seconds + self.audio_fade_out_seconds > self.timeline_duration + 1e-9:
+            raise ValueError("Audio fade durations cannot exceed the clip timeline duration")
         return self
 
     @property

@@ -123,12 +123,12 @@ class ProjectManager:
         self, project_id: UUID, revision_number: int
     ) -> Timeline:
         """Restore a prior timeline as a new revision, preserving history."""
-        project = self.database.get_project(project_id)
-        if project is None or project.status != ProjectStatus.ACTIVE:
-            raise ValueError("An active project is required")
         revision = self.database.get_revision(project_id, revision_number)
         if revision is None:
             raise ValueError("Revision does not exist")
+        project = self.database.get_project(project_id)
+        if project is None or project.status != ProjectStatus.ACTIVE:
+            raise ValueError("An active project is required")
         timeline = Timeline.model_validate(revision.timeline_snapshot)
         if timeline.project_id != project_id:
             raise ValueError("Revision belongs to a different project")

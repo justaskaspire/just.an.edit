@@ -41,6 +41,7 @@ class Runtime:
         """Prepare persistent directories and initialize the database schema."""
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)
         (self.settings.data_dir / "tmp").mkdir(parents=True, exist_ok=True)
+        (self.settings.data_dir / "media").mkdir(parents=True, exist_ok=True)
         Path(self.settings.database_path).parent.mkdir(parents=True, exist_ok=True)
         self.database.initialize()
         active = self.project_manager.list_projects(include_archived=False)

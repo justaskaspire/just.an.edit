@@ -1,8 +1,7 @@
-"""Timeline-aware video, image, and basic audio rendering.
+"""Timeline-aware video, image, audio, and timed caption rendering.
 
-Supports ordered video/image compositing, source audio, dedicated audio tracks,
-clip volume/mute/fades, timeline placement, black gaps, and constrained dissolves.
-Text/caption tracks and other transition styles remain unsupported.
+Supports ordered video/image compositing, source and dedicated audio tracks,
+clip volume/mute/fades, timeline placement, basic mixing, captions, and dissolves.
 """
 from __future__ import annotations
 
@@ -71,12 +70,12 @@ class TimelineRenderService:
         )
         unsupported_tracks = [
             track for track in timeline.tracks
-            if track.kind in {TrackKind.TEXT, TrackKind.EFFECT}
+            if track.kind == TrackKind.EFFECT
             and not track.hidden and not track.muted and track.clips
         ]
         if unsupported_tracks:
             raise EditingEngineError(
-                "Active text and effect tracks are not rendered yet. Remove or mute them before rendering."
+                "Active effect tracks are not rendered yet. Remove or mute them before rendering."
             )
         if not active_video_tracks or not any(track.clips for track in active_video_tracks):
             raise EditingEngineError("Add a clip to a visible video track before rendering.")
@@ -249,6 +248,20 @@ class TimelineRenderService:
             )
             previous_label = next_label
 
+        caption_file = output.with_suffix(".captions.ass")
+        if timeline.captions:
+            self._write_ass_captions(timeline, caption_file)
+            escaped_caption_path = (
+                str(caption_file.resolve())
+                .replace("\\", "\\\\")
+                .replace(":", "\\:")
+                .replace("'", "\\'")
+            )
+            filters.append(
+                f"[{previous_label}]ass=filename='{escaped_caption_path}'[captioned]"
+            )
+            previous_label = "captioned"
+
         filters.append(f"[{previous_label}]trim=duration={duration:.6f},setpts=PTS-STARTPTS[outv]")
 
         audio_labels = []
@@ -307,6 +320,62 @@ class TimelineRenderService:
             "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             "-f", "mp4", str(output),
         ])
-        self.ffmpeg._run(args, timeout=self.ffmpeg.timeout_seconds)
-        if not output.is_file() or output.stat().st_size == 0:
-            raise EditingEngineError("FFmpeg finished without producing a valid timeline render.")
+        try:
+            self.ffmpeg._run(args, timeout=self.ffmpeg.timeout_seconds)
+            if not output.is_file() or output.stat().st_size == 0:
+                raise EditingEngineError("FFmpeg finished without producing a valid timeline render.")
+        finally:
+            caption_file.unlink(missing_ok=True)
+
+    @staticmethod
+    def _write_ass_captions(timeline: Timeline, destination: Path) -> None:
+        """Write timed captions as ASS text; user text is escaped, never treated as filter syntax."""
+        def ass_time(seconds: float) -> str:
+            total = max(0, round(seconds * 100))
+            hours, remainder = divmod(total, 360000)
+            minutes, remainder = divmod(remainder, 6000)
+            whole_seconds, centiseconds = divmod(remainder, 100)
+            return f"{hours}:{minutes:02d}:{whole_seconds:02d}.{centiseconds:02d}"
+
+        def ass_color(value: str) -> str:
+            hex_value = value.lstrip("#")
+            red, green, blue = hex_value[0:2], hex_value[2:4], hex_value[4:6]
+            return f"&H00{blue}{green}{red}&"
+
+        lines = [
+            "[Script Info]",
+            "ScriptType: v4.00+",
+            "PlayResX: 1280",
+            "PlayResY: 720",
+            "WrapStyle: 2",
+            "",
+            "[V4+ Styles]",
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+            "Style: Default,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,40,40,36,1",
+            "",
+            "[Events]",
+            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+        ]
+        alignments = {"bottom": 2, "center": 5, "top": 8}
+        for caption in sorted(timeline.captions, key=lambda item: (item.start_seconds, item.id.hex)):
+            text = (
+                caption.text.replace("\\", "\\\\")
+                .replace("{", "\\{")
+                .replace("}", "\\}")
+                .replace("\r\n", "\\N")
+                .replace("\n", "\\N")
+                .replace("\r", "\\N")
+            )
+            background = caption.background_color or "#000000"
+            override = (
+                f"{{\\an{alignments[str(caption.position)]}"
+                f"\\fs{caption.font_size}"
+                f"\\c{ass_color(caption.text_color)}"
+                f"\\3c{ass_color(background)}"
+                f"\\bord{8 if caption.background_color else 2}}}"
+            )
+            lines.append(
+                f"Dialogue: 0,{ass_time(caption.start_seconds)},{ass_time(caption.end_seconds)},"
+                f"Default,,0,0,0,,{override}{text}"
+            )
+        destination.write_text("\n".join(lines) + "\n", encoding="utf-8")

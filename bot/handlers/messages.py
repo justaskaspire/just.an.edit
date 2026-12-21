@@ -351,7 +351,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
 
         await message.answer(
             f"Saved to {project.title}: {asset.original_filename}\n"
-            f"Type: {asset.kind.value}\nSize: {asset.size_bytes} bytes\n"
+            f"Type: {asset.kind}\nSize: {asset.size_bytes} bytes\n"
             f"Use /media to list project media."
         )
 

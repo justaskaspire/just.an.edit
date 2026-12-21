@@ -416,3 +416,61 @@ def test_real_ffmpeg_mixes_source_and_dedicated_audio_tracks(workspace):
     assert any(stream.get("codec_type") == "video" for stream in streams)
     assert any(stream.get("codec_type") == "audio" for stream in streams)
     assert float(payload["format"]["duration"]) == pytest.approx(3.0, abs=0.2)
+
+
+
+def test_real_ffmpeg_burns_timed_captions_into_timeline_video(workspace):
+    ffmpeg_path, ffprobe_path = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg_path or not ffprobe_path:
+        pytest.skip("FFmpeg/FFprobe are not installed in this test environment")
+    filters = subprocess.run(
+        [ffmpeg_path, "-hide_banner", "-filters"],
+        check=True, capture_output=True, text=True, timeout=20,
+    ).stdout
+    if " ass " not in filters:
+        pytest.skip("This FFmpeg build does not include the ASS/libass filter")
+
+    from editor.timeline_render import TimelineRenderService
+
+    root, database, storage, _, project, library, _ = workspace
+    source = root / "caption-source.mp4"
+    subprocess.run(
+        [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=15:d=2",
+         "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    asset = library.add_media_file(
+        project.id, source, original_filename="caption-source.mp4",
+        kind=MediaKind.VIDEO, mime_type="video/mp4",
+    )
+    editor = TimelineEditor(database)
+    track = editor.create_track(project.id, TrackKind.VIDEO, "Main")
+    editor.add_clip(
+        project.id, asset.id, track.id,
+        timeline_start=0, source_in=0, source_out=2,
+    )
+    editor.add_caption(
+        project.id,
+        text="Caption render test",
+        start_seconds=0.25,
+        end_seconds=1.75,
+        position="bottom",
+        font_size=30,
+        text_color="#FFFFFF",
+        background_color="#000000",
+    )
+
+    renderer = TimelineRenderService(
+        database, storage, root / "timeline-renders",
+        FFmpeg(ffmpeg_path, ffprobe_path, timeout_seconds=60),
+    )
+    job, output = renderer.render_project(
+        project, database.get_timeline(project.id), [asset]
+    )
+    info = FFmpeg(ffmpeg_path, ffprobe_path).probe(output)
+
+    assert job.status == "succeeded"
+    assert info.duration_seconds == pytest.approx(2.0, abs=0.15)
+    assert output.is_file()
+    assert not output.with_suffix(".captions.ass").exists()

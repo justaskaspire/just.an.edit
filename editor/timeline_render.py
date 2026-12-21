@@ -148,7 +148,7 @@ class TimelineRenderService:
             timeline_end = timeline_start + float(clip.timeline_duration)
             filters.append(
                 f"[{index + 1}:v:0]trim=start={start:.6f}:end={end:.6f},"
-                f"setpts=(PTS-STARTPTS)/{speed:.8f},fps={fps},"
+                f"setpts=(PTS-STARTPTS)/{speed:.8f}+{timeline_start:.6f}/TB,fps={fps},"
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
                 f"format=yuv420p[{label}]"

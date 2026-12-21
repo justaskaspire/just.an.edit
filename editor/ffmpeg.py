@@ -52,6 +52,44 @@ class FFmpeg:
         result = self._run([self.ffmpeg_path, "-version"], timeout=15)
         return result.stdout.splitlines()[0] if result.stdout else "FFmpeg version unavailable"
 
+    def diagnostics(self) -> dict[str, str | bool]:
+        """Report the exact runtime capabilities required by this renderer."""
+        result: dict[str, str | bool] = {
+            "ffmpeg_found": bool(self.ffmpeg_path),
+            "ffprobe_found": bool(self.ffprobe_path),
+            "libx264_found": False,
+            "ready": False,
+        }
+        if self.ffmpeg_path:
+            try:
+                version = self._run([self.ffmpeg_path, "-version"], timeout=15)
+                result["ffmpeg_version"] = (
+                    version.stdout.splitlines()[0] if version.stdout else "Unknown version"
+                )
+                encoders = self._run(
+                    [self.ffmpeg_path, "-hide_banner", "-encoders"], timeout=20
+                ).stdout
+                result["libx264_found"] = any(
+                    line.split()[-1] == "libx264"
+                    for line in encoders.splitlines()
+                    if line.strip() and "libx264" in line
+                )
+            except EditingEngineError as exc:
+                result["ffmpeg_error"] = str(exc)
+        if self.ffprobe_path:
+            try:
+                probe_version = self._run([self.ffprobe_path, "-version"], timeout=15)
+                result["ffprobe_version"] = (
+                    probe_version.stdout.splitlines()[0]
+                    if probe_version.stdout else "Unknown version"
+                )
+            except EditingEngineError as exc:
+                result["ffprobe_error"] = str(exc)
+        result["ready"] = bool(
+            result["ffmpeg_found"] and result["ffprobe_found"] and result["libx264_found"]
+        )
+        return result
+
     def probe(self, path: str | Path) -> VideoInfo:
         source = Path(path).resolve()
         if not source.is_file():

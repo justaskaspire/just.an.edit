@@ -160,3 +160,62 @@ def test_real_ffmpeg_renders_timeline_positions_and_trims(workspace):
     assert first_clip_pixel[0] > 150 and first_clip_pixel[1] < 100
     assert max(gap_pixel) < 40
     assert second_clip_pixel[0] > 150 and second_clip_pixel[1] < 100
+
+
+
+def test_real_ffmpeg_composites_multiple_video_tracks_in_track_order(workspace):
+    ffmpeg_path, ffprobe_path = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg_path or not ffprobe_path:
+        pytest.skip("FFmpeg/FFprobe are not installed in this test environment")
+
+    root, database, storage, _, project, library, _ = workspace
+    generated = {}
+    for color in ("red", "blue"):
+        path = root / f"{color}.mp4"
+        subprocess.run(
+            [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", f"color=c={color}:s=160x90:r=15:d=1.5",
+             "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)],
+            check=True, capture_output=True, text=True, timeout=30,
+        )
+        generated[color] = library.add_media_file(
+            project.id, path, original_filename=f"{color}.mp4",
+            kind=MediaKind.VIDEO, mime_type="video/mp4",
+        )
+
+    editor = TimelineEditor(database)
+    base_track = editor.create_track(project.id, TrackKind.VIDEO, "Base")
+    overlay_track = editor.create_track(project.id, TrackKind.VIDEO, "Overlay")
+    editor.add_clip(
+        project.id, generated["red"].id, base_track.id,
+        timeline_start=0, source_in=0, source_out=1.2,
+    )
+    editor.add_clip(
+        project.id, generated["blue"].id, overlay_track.id,
+        timeline_start=0.3, source_in=0, source_out=0.7,
+    )
+
+    renderer = ProjectRenderService(
+        database, storage, root / "renders",
+        FFmpeg(ffmpeg_path, ffprobe_path, timeout_seconds=60),
+    )
+    job, output = renderer.render_project(project, list(generated.values()))
+    info = FFmpeg(ffmpeg_path, ffprobe_path).probe(output)
+
+    def center_pixel(timestamp):
+        frame = subprocess.run(
+            [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-ss",
+             str(timestamp), "-i", str(output), "-frames:v", "1",
+             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            check=True, capture_output=True, timeout=30,
+        ).stdout
+        center = ((info.height // 2) * info.width + info.width // 2) * 3
+        return tuple(frame[center:center + 3])
+
+    before_overlay = center_pixel(0.1)
+    during_overlay = center_pixel(0.5)
+    after_overlay = center_pixel(1.1)
+    assert job.status == "succeeded"
+    assert before_overlay[0] > 150 and before_overlay[2] < 100
+    assert during_overlay[2] > 150 and during_overlay[0] < 100
+    assert after_overlay[0] > 150 and after_overlay[2] < 100

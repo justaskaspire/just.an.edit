@@ -191,6 +191,7 @@ class TimelineRenderService:
         fps = max(1, min(60, round(timeline.frame_rate)))
         width, height = 1280, 720
         duration = timeline.duration_seconds
+        output.parent.mkdir(parents=True, exist_ok=True)
         args = [
             self.ffmpeg.ffmpeg_path, "-hide_banner", "-y",
             "-f", "lavfi", "-i",

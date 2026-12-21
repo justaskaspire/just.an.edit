@@ -75,7 +75,7 @@ async def create_track(
 ):
     runtime = _runtime(request)
     project = runtime.project_manager.get_project(project_id)
-    if project is None or project.status.value != "active":
+    if project is None or project.status != "active":
         raise HTTPException(status_code=404, detail="Active project not found")
     try:
         track = runtime.timeline_editor.create_track(project_id, payload.kind, payload.name)

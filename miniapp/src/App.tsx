@@ -41,6 +41,7 @@ export default function App() {
   const [projectId, setProjectId] = useState("");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [selectedAsset, setSelectedAsset] = useState("");
+  const [selectedTrackId, setSelectedTrackId] = useState("");
   const [selectedClip, setSelectedClip] = useState<Clip | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [trackName, setTrackName] = useState("Video 1");
@@ -59,6 +60,8 @@ export default function App() {
     const data = await api(`/api/miniapp/projects/${id}/timeline`);
     setWorkspace(data);
     setSelectedClip(null);
+    setSelectedTrackId((current) => data.timeline.tracks.some((track: Track) => track.id === current)
+      ? current : (data.timeline.tracks[0]?.id ?? ""));
   }, []);
 
   useEffect(() => {
@@ -97,17 +100,19 @@ export default function App() {
   const addTrack = (kind: "video" | "image") => run(async () => {
     if (!projectId) throw new Error("Choose a project first.");
     const name = trackName.trim() || (kind === "video" ? "Video track" : "Image track");
-    await api(`/api/miniapp/projects/${projectId}/tracks`, {
+    const created = await api(`/api/miniapp/projects/${projectId}/tracks`, {
       method: "POST", body: JSON.stringify({ name, kind })
     });
     await loadWorkspace(projectId);
+    setSelectedTrackId(created.id);
   }, "Track added.");
 
   const addSelectedMedia = () => run(async () => {
     if (!workspace || !selectedAssetData) throw new Error("Select a media item first.");
-    const compatible = workspace.timeline.tracks.find((track) =>
-      track.kind === selectedAssetData.kind
-    );
+    const selectedTrack = workspace.timeline.tracks.find((track) => track.id === selectedTrackId);
+    const compatible = selectedTrack?.kind === selectedAssetData.kind
+      ? selectedTrack
+      : workspace.timeline.tracks.find((track) => track.kind === selectedAssetData.kind);
     if (!compatible) throw new Error(`Create a ${selectedAssetData.kind} track first.`);
     const sourceOut = selectedAssetData.duration_seconds ??
       (selectedAssetData.kind === "image" ? 5 : 0);
@@ -215,11 +220,12 @@ export default function App() {
 
           <section className="panel timeline-panel">
             <div className="panel-heading"><div><div className="section-kicker">EDITING</div><h2>Timeline</h2></div><span className="count-pill">{workspace.timeline.tracks.length} tracks</span></div>
+            <p className="timeline-hint">Tap a track to target it, then add compatible media from the library.</p>
             <div className="timeline-ruler"><span>00:00</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
             {workspace.timeline.tracks.length === 0 ? <div className="timeline-empty">Add a video or image track to start arranging clips.</div> : (
               <div className="track-list">
                 {[...workspace.timeline.tracks].sort((a,b) => a.order-b.order).map((track) => (
-                  <div className="track-row" key={track.id}>
+                  <div className={`track-row ${selectedTrackId === track.id ? "selected-track" : ""}`} key={track.id} onClick={() => setSelectedTrackId(track.id)}>
                     <div className="track-label"><b>{track.name}</b><small>{track.kind}</small></div>
                     <div className="track-lane">
                       {track.clips.map((clip) => {
@@ -233,6 +239,7 @@ export default function App() {
                 ))}
               </div>
             )}
+            {selectedTrackId && <div className="selected-track-note">Target track: {workspace.timeline.tracks.find((track) => track.id === selectedTrackId)?.name || "None"}</div>}
             <div className="track-tools">
               <input value={trackName} onChange={(e) => setTrackName(e.target.value)} aria-label="Track name" />
               <button onClick={() => addTrack("video")} disabled={busy}>＋ Video</button>

@@ -13,7 +13,8 @@ type Clip = {
 };
 type Track = { id: string; name: string; kind: string; order: number; clips: Clip[] };
 type TimelineTransition = { id: string; track_id: string; from_clip_id: string; to_clip_id: string; kind: string; duration_seconds: number };
-type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[]; transitions: TimelineTransition[] };
+type Caption = { id: string; text: string; start_seconds: number; end_seconds: number; position: "top" | "center" | "bottom"; font_size: number; text_color: string; background_color: string | null };
+type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[]; transitions: TimelineTransition[]; captions: Caption[] };
 type Workspace = { timeline: Timeline; media: Asset[] };
 
 const api = async (path: string, init: RequestInit = {}) => {
@@ -196,6 +197,35 @@ export default function App() {
       audio_fade_out_seconds: fadeOut
     }, "Audio fades updated.");
   };
+
+  const addCaption = () => run(async () => {
+    if (!workspace) throw new Error("Open a project first.");
+    const text = prompt("Caption text");
+    if (!text?.trim()) return;
+    const start = Number(prompt("Start time in seconds", "0"));
+    const end = Number(prompt("End time in seconds", String(Math.min(3, workspace.timeline.duration_seconds))));
+    const position = (prompt("Position: top, center, or bottom", "bottom") || "bottom").toLowerCase();
+    if (!["top", "center", "bottom"].includes(position)) throw new Error("Position must be top, center, or bottom.");
+    if (!Number.isFinite(start) || !Number.isFinite(end)) throw new Error("Enter valid caption times.");
+    await api(`/api/miniapp/projects/${projectId}/captions`, {
+      method: "POST",
+      body: JSON.stringify({
+        text: text.trim(),
+        start_seconds: snapToFrame(start, workspace.timeline.frame_rate),
+        end_seconds: snapToFrame(end, workspace.timeline.frame_rate),
+        position,
+        font_size: 28,
+        text_color: "#FFFFFF",
+        background_color: "#000000"
+      })
+    });
+    await loadWorkspace(projectId);
+  }, "Caption added to timeline.");
+
+  const deleteCaption = (captionId: string) => run(async () => {
+    await api(`/api/miniapp/projects/${projectId}/captions/${captionId}`, { method: "DELETE" });
+    await loadWorkspace(projectId);
+  }, "Caption removed.");
 
   const removeSelectedClip = () => run(async () => {
     if (!selectedClip) return;
@@ -387,6 +417,18 @@ export default function App() {
               <button onClick={() => addTrack("video")} disabled={busy}>＋ Video</button>
               <button onClick={() => addTrack("image")} disabled={busy}>＋ Image</button>
               <button onClick={() => addTrack("audio")} disabled={busy}>＋ Audio</button>
+            </div>
+            <div className="transition-panel caption-panel">
+              <div><b>Timed captions</b><small>Burned into the rendered video. Use seconds on the project timeline.</small></div>
+              <button className="wide-button" onClick={addCaption} disabled={busy || workspace.timeline.duration_seconds <= 0}>＋ Add caption</button>
+              {(workspace.timeline.captions ?? []).length === 0
+                ? <small className="muted">No captions yet.</small>
+                : <div className="caption-list">{workspace.timeline.captions.map((caption) => (
+                    <div className="caption-row" key={caption.id}>
+                      <div><b>{caption.text}</b><small>{caption.start_seconds.toFixed(2)}s → {caption.end_seconds.toFixed(2)}s · {caption.position}</small></div>
+                      <button className="danger-button" onClick={() => deleteCaption(caption.id)} disabled={busy}>Delete</button>
+                    </div>
+                  ))}</div>}
             </div>
             <div className="transition-panel">
               <div><b>Clip transition</b><small>Only dissolve is currently supported by the renderer. Choose two overlapping clips on the same video track.</small></div>

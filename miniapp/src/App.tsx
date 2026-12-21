@@ -15,14 +15,10 @@ type Workspace = { timeline: Timeline; media: Asset[] };
 
 const api = async (path: string, init: RequestInit = {}) => {
   const initData = window.Telegram?.WebApp?.initData ?? "";
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `tma ${initData}`,
-      ...init.headers
-    }
-  });
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json");
+  headers.set("Authorization", `tma ${initData}`);
+  const response = await fetch(path, { ...init, headers });
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try { const body = await response.json(); detail = body.detail || detail; } catch { /* non-JSON response */ }

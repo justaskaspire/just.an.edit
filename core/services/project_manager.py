@@ -20,7 +20,10 @@ class ProjectManager:
         self.database = database
 
     def create_project(self, title: str) -> Project:
-        project = Project(title=title)
+        clean_title = title.strip()
+        if not clean_title:
+            raise ValueError("Project title cannot be empty")
+        project = Project(title=clean_title)
         timeline = Timeline(project_id=project.id)
         initial_revision = ProjectRevision(
             project_id=project.id,

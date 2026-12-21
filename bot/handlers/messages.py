@@ -58,6 +58,8 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/folders — list folders\n"
             "/move <folder_id|none> — organize the active project\n"
             "/media — list active project media\n"
+            "/revisions — list saved timeline revisions\n"
+            "/restore <number> — restore a saved timeline revision\n"
             "/status — check project storage status\n"
             "/help — show commands\n\n"
             "Send a video, photo, or audio file to add it to the active project."
@@ -223,6 +225,49 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
                 f"• {asset.original_filename} — {asset.kind}, {asset.size_bytes} bytes"
             )
         await message.answer("\n".join(lines))
+
+    @router.message(Command("revisions"))
+    async def list_revisions(message: Message) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        if project is None:
+            await message.answer("Create a project first.")
+            return
+        revisions = runtime.database.list_revisions(project.id)
+        if not revisions:
+            await message.answer("No saved revisions yet.")
+            return
+        await message.answer(
+            f"Saved revisions for {project.title}:\n" + "\n".join(
+                f"• #{revision.revision_number} — {revision.note or 'Saved'} "
+                f"({revision.created_at.isoformat()})"
+                for revision in revisions[-30:]
+            )
+        )
+
+    @router.message(Command("restore"))
+    async def restore_revision(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        if project is None:
+            await message.answer("Create or select a project first.")
+            return
+        try:
+            revision_number = int((command.args or "").strip())
+            if revision_number < 1:
+                raise ValueError
+            timeline = runtime.project_manager.restore_revision(
+                project.id, revision_number
+            )
+        except ValueError as exc:
+            await message.answer(f"Could not restore revision. Usage: /restore <number>. {exc}")
+            return
+        await message.answer(
+            f"Restored revision #{revision_number} as a new saved revision. "
+            f"Timeline frame rate: {timeline.frame_rate} fps."
+        )
 
     @router.message(Command("status"))
     async def status(message: Message) -> None:

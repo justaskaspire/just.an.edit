@@ -96,13 +96,13 @@ def test_move_trim_and_remove_clip_update_timeline(workspace):
         timeline_start=0, source_in=0, source_out=8,
     )
     moved = editor.move_clip(project.id, clip.id, 4.02)
-    assert moved.timeline_start == pytest.approx(4.0)
+    assert moved.timeline_start == pytest.approx(121 / 30)
     trimmed = editor.trim_clip(
         project.id, clip.id, source_in=1.02, source_out=6.02,
     )
-    assert trimmed.source_in == pytest.approx(1.0)
-    assert trimmed.source_out == pytest.approx(6.0)
-    assert database.get_timeline(project.id).duration_seconds == pytest.approx(9.0)
+    assert trimmed.source_in == pytest.approx(31 / 30)
+    assert trimmed.source_out == pytest.approx(181 / 30)
+    assert database.get_timeline(project.id).duration_seconds == pytest.approx(121 / 30 + 5.0)
     editor.remove_clip(project.id, clip.id)
     assert database.get_timeline(project.id).tracks[0].clips == []
     assert database.get_timeline(project.id).duration_seconds == 0

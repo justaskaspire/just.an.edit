@@ -25,6 +25,12 @@ class EditingEngineError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True)
+class AudioInfo:
+    duration_seconds: float
+    audio_codec: str
+
+
+@dataclass(frozen=True, slots=True)
 class VideoInfo:
     duration_seconds: float
     width: int
@@ -114,6 +120,30 @@ class FFmpeg:
                              str(audio["codec_name"]) if audio else None, audio is not None)
         except (ValueError, TypeError, KeyError, StopIteration) as exc:
             raise EditingEngineError("FFprobe returned incomplete or unsupported video metadata.") from exc
+
+    def probe_audio(self, path: str | Path) -> AudioInfo:
+        """Inspect an audio-only or audio/video file without requiring a video stream."""
+        source = Path(path).resolve()
+        if not source.is_file():
+            raise EditingEngineError("Audio source file does not exist.")
+        if not self.ffprobe_path:
+            raise EditingEngineError("FFprobe was not found on PATH.")
+        result = self._run([
+            self.ffprobe_path, "-v", "error", "-show_format", "-show_streams",
+            "-of", "json", str(source),
+        ], timeout=60)
+        try:
+            payload = json.loads(result.stdout)
+            streams = payload.get("streams", [])
+            audio = next(item for item in streams if item.get("codec_type") == "audio")
+            duration_value = audio.get("duration") or payload.get("format", {}).get("duration")
+            duration = float(duration_value)
+            codec = str(audio.get("codec_name") or "unknown")
+            if duration <= 0:
+                raise ValueError("invalid audio duration")
+            return AudioInfo(duration, codec)
+        except (ValueError, TypeError, KeyError, StopIteration) as exc:
+            raise EditingEngineError("FFprobe returned incomplete or unsupported audio metadata.") from exc
 
     def render_video_sequence(self, sources: list[tuple[Path, float, float]], output: Path,
                               *, width: int = 1280, height: int = 720, fps: int = 30,

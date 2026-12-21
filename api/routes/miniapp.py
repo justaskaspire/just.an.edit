@@ -21,6 +21,24 @@ class TrackCreate(BaseModel):
     kind: TrackKind
 
 
+class ClipCreate(BaseModel):
+    asset_id: UUID
+    track_id: UUID
+    timeline_start: float = Field(ge=0)
+    source_in: float = Field(default=0, ge=0)
+    source_out: float = Field(gt=0)
+    playback_rate: float = Field(default=1.0, gt=0, le=16)
+
+
+class ClipMove(BaseModel):
+    timeline_start: float = Field(ge=0)
+
+
+class ClipTrim(BaseModel):
+    source_in: float = Field(ge=0)
+    source_out: float = Field(gt=0)
+
+
 def _runtime(request: Request) -> Runtime:
     return request.app.state.runtime
 
@@ -82,3 +100,89 @@ async def create_track(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return track.model_dump(mode="json")
+
+ 
+@router.post("/projects/{project_id}/clips", status_code=201)
+async def create_clip(
+    project_id: UUID,
+    payload: ClipCreate,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        clip = runtime.timeline_editor.add_clip(
+            project_id,
+            payload.asset_id,
+            payload.track_id,
+            timeline_start=payload.timeline_start,
+            source_in=payload.source_in,
+            source_out=payload.source_out,
+            playback_rate=payload.playback_rate,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return clip.model_dump(mode="json")
+
+
+@router.patch("/projects/{project_id}/clips/{clip_id}/position")
+async def move_clip(
+    project_id: UUID,
+    clip_id: UUID,
+    payload: ClipMove,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        clip = runtime.timeline_editor.move_clip(project_id, clip_id, payload.timeline_start)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return clip.model_dump(mode="json")
+
+
+@router.patch("/projects/{project_id}/clips/{clip_id}/trim")
+async def trim_clip(
+    project_id: UUID,
+    clip_id: UUID,
+    payload: ClipTrim,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        clip = runtime.timeline_editor.trim_clip(
+            project_id, clip_id,
+            source_in=payload.source_in,
+            source_out=payload.source_out,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return clip.model_dump(mode="json")
+
+
+@router.delete("/projects/{project_id}/clips/{clip_id}", status_code=204)
+async def remove_clip(
+    project_id: UUID,
+    clip_id: UUID,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        runtime.timeline_editor.remove_clip(project_id, clip_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return None

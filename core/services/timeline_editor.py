@@ -101,7 +101,7 @@ class TimelineEditor:
         }[asset.kind]
         if track.kind != expected_kind:
             raise TimelineEditError(
-                f"{asset.kind.value} media must be placed on a {expected_kind.value} track"
+                f"{asset.kind} media must be placed on a {expected_kind.value} track"
             )
         start = self._snap(timeline_start, timeline.frame_rate)
         in_point = self._snap(source_in, timeline.frame_rate)

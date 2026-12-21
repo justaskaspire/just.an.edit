@@ -49,9 +49,15 @@ class TimelineRenderService:
             raise EditingEngineError("Timeline does not belong to this project.")
         if timeline.duration_seconds <= 0:
             raise EditingEngineError("The timeline is empty. Add video clips before rendering.")
-        unsupported = [item for item in timeline.transitions if str(item.kind) != "dissolve"]
+        unsupported = [
+            item for item in timeline.transitions
+            if str(getattr(item.kind, "value", item.kind)).lower() != "dissolve"
+        ]
         if unsupported:
-            kinds = ", ".join(sorted({str(item.kind) for item in unsupported}))
+            kinds = ", ".join(sorted({
+                str(getattr(item.kind, "value", item.kind)).lower()
+                for item in unsupported
+            }))
             raise EditingEngineError(
                 f"These transition types are not supported yet: {kinds}. Dissolve is supported."
             )

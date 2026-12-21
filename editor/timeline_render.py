@@ -113,6 +113,8 @@ class TimelineRenderService:
 
         resolved: list[tuple[Path, object, float, int, float | None, bool]] = []
         for track in active_video_tracks:
+            if track.kind != TrackKind.VIDEO:
+                continue
             for clip in sorted(track.clips, key=lambda item: (item.timeline_start, item.id.hex)):
                 asset = asset_map.get(clip.asset_id)
                 if asset is None or asset.kind != MediaKind.VIDEO:

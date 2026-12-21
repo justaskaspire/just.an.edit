@@ -339,3 +339,59 @@ def test_transition_api_rejects_clips_without_enough_overlap(tmp_path):
             headers=headers,
         )
     assert response.status_code == 422
+
+
+def test_owner_can_update_clip_audio_settings(tmp_path):
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects",
+            json={"title": "Audio API test"},
+            headers=headers,
+        ).json()
+        project_id = project["id"]
+        asset = MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.VIDEO,
+            original_filename="with-audio.mp4",
+            storage_key="test/with-audio.mp4",
+            size_bytes=100,
+            duration_seconds=8,
+            has_audio=True,
+        )
+        client.app.state.runtime.database.save_media_asset(asset)
+        track = client.post(
+            f"/api/miniapp/projects/{project_id}/tracks",
+            json={"name": "Video 1", "kind": "video"},
+            headers=headers,
+        ).json()
+        clip = client.post(
+            f"/api/miniapp/projects/{project_id}/clips",
+            json={
+                "asset_id": str(asset.id), "track_id": track["id"],
+                "timeline_start": 0, "source_in": 0, "source_out": 8,
+            },
+            headers=headers,
+        ).json()
+
+        updated = client.patch(
+            f"/api/miniapp/projects/{project_id}/clips/{clip['id']}/audio",
+            json={
+                "audio_volume": 0.5,
+                "audio_muted": False,
+                "audio_fade_in_seconds": 1,
+                "audio_fade_out_seconds": 2,
+            },
+            headers=headers,
+        )
+        assert updated.status_code == 200
+        assert updated.json()["audio_volume"] == 0.5
+        assert updated.json()["audio_fade_in_seconds"] == 1
+
+        invalid = client.patch(
+            f"/api/miniapp/projects/{project_id}/clips/{clip['id']}/audio",
+            json={"audio_volume": 3},
+            headers=headers,
+        )
+        assert invalid.status_code == 422

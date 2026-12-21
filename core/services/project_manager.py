@@ -75,6 +75,36 @@ class ProjectManager:
         self.database.save_project(project)
         return project
 
+    def recover_project(self, project_id: UUID) -> Project | None:
+        """Rebuild missing timeline state from the latest durable revision."""
+        project = self.database.get_project(project_id)
+        if project is None:
+            return None
+        timeline = self.database.get_timeline(project_id)
+        revisions = self.database.list_revisions(project_id)
+        if timeline is None:
+            if revisions:
+                timeline = Timeline.model_validate(revisions[-1].timeline_snapshot)
+                if timeline.project_id != project_id:
+                    raise ValueError("Stored recovery snapshot belongs to another project")
+                self.database.save_timeline(timeline)
+            else:
+                timeline = Timeline(project_id=project_id)
+                self.autosave_timeline(timeline, note="Recovered project state")
+        elif not revisions:
+            self.autosave_timeline(timeline, note="Recovered project state")
+        return project
+
+    def recover_projects(self) -> list[Project]:
+        """Recover timeline state for every non-archived project at startup."""
+        projects = self.list_projects(include_archived=False)
+        recovered: list[Project] = []
+        for project in projects:
+            item = self.recover_project(project.id)
+            if item is not None:
+                recovered.append(item)
+        return recovered
+
     def autosave_timeline(
         self, timeline: Timeline, *, note: str | None = None
     ) -> ProjectRevision:

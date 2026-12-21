@@ -218,7 +218,7 @@ The following stack has been approved as the initial implementation direction. I
 | Data validation | Pydantic | Validated configuration, API payloads, and domain data |
 | Render queue | Lightweight sequential queue | Start with one heavy render at a time to limit resource pressure |
 | AI integration | Optional modular providers | Core editing must remain usable without a paid AI provider |
-| Hosting target | Bothosting, pending compatibility tests | Deployment target subject to measured resource and platform limits |
+| Hosting target | Fadehost | Active deployment; live FFmpeg/FFprobe/libx264 availability and a basic render have been verified |
 
 ### Initial architecture
 
@@ -231,7 +231,7 @@ The following stack has been approved as the initial implementation direction. I
 
 ### Compatibility gates before deployment
 
-The stack is approved, but deployment compatibility is not yet verified. Before relying on Bothosting, test Python 3.12 availability, FFmpeg installation and codecs, writable/persistent disk, actual RAM and CPU limits, process lifetime, background work behavior, inbound HTTPS/API routing, and the ability to serve the Mini App securely. Measure Telegram media transfer constraints separately. Adjust deployment topology or supported render profiles if tests show the host cannot support the intended workload.
+Fadehost is the active deployment host. The user has verified a basic render and FFmpeg/FFprobe/libx264 availability there. Remaining compatibility checks include sustained CPU/RAM usage, persistent media storage across redeploys, background work behavior, inbound HTTPS/API routing, and the ability to serve the Mini App securely. Measure Telegram media transfer constraints separately. Adjust deployment topology or supported render profiles if tests show the host cannot support the intended workload.
 
 ## 11. Proposed code boundaries
 
@@ -303,7 +303,7 @@ A phase is complete only after its implementation and relevant tests pass. Roadm
 
 These are deliberately not treated as settled facts:
 
-- Actual Bothosting CPU, RAM, disk, process, and timeout limits.
+- Actual Fadehost CPU, RAM, disk, process, and timeout behavior under sustained rendering.
 - Current Telegram Bot API upload/download limits applicable to the deployment.
 - AI provider(s), if any, and their cost/privacy trade-offs.
 - Supported codecs and render profiles on the host.

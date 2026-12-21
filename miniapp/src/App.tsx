@@ -1,0 +1,252 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type Project = { id: string; title: string; updated_at?: string };
+type Asset = {
+  id: string; kind: "video" | "image" | "audio"; original_filename: string;
+  size_bytes: number; duration_seconds?: number | null; width?: number | null; height?: number | null;
+};
+type Clip = {
+  id: string; asset_id: string; timeline_start: number; source_in: number;
+  source_out: number; playback_rate: number;
+};
+type Track = { id: string; name: string; kind: string; order: number; clips: Clip[] };
+type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[] };
+type Workspace = { timeline: Timeline; media: Asset[] };
+
+const api = async (path: string, init: RequestInit = {}) => {
+  const initData = window.Telegram?.WebApp?.initData ?? "";
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `tma ${initData}`,
+      ...init.headers
+    }
+  });
+  if (!response.ok) {
+    let detail = `Request failed (${response.status})`;
+    try { const body = await response.json(); detail = body.detail || detail; } catch { /* non-JSON response */ }
+    throw new Error(detail);
+  }
+  if (response.status === 204) return null;
+  return response.json();
+};
+
+const formatTime = (seconds: number) => {
+  const safe = Math.max(0, seconds || 0);
+  return `${Math.floor(safe / 60).toString().padStart(2, "0")}:${Math.floor(safe % 60).toString().padStart(2, "0")}`;
+};
+const formatSize = (bytes: number) => bytes < 1024 * 1024
+  ? `${(bytes / 1024).toFixed(0)} KB`
+  : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+export default function App() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [selectedAsset, setSelectedAsset] = useState("");
+  const [selectedClip, setSelectedClip] = useState<Clip | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [trackName, setTrackName] = useState("Video 1");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadProjects = useCallback(async () => {
+    const data = await api("/api/miniapp/projects");
+    setProjects(data);
+    if (!projectId && data.length) setProjectId(data[0].id);
+  }, [projectId]);
+
+  const loadWorkspace = useCallback(async (id: string) => {
+    if (!id) { setWorkspace(null); return; }
+    const data = await api(`/api/miniapp/projects/${id}/timeline`);
+    setWorkspace(data);
+    setSelectedClip(null);
+  }, []);
+
+  useEffect(() => {
+    window.Telegram?.WebApp?.ready();
+    window.Telegram?.WebApp?.expand();
+    loadProjects().catch((e: Error) => setError(e.message));
+  }, [loadProjects]);
+
+  useEffect(() => {
+    if (projectId) loadWorkspace(projectId).catch((e: Error) => setError(e.message));
+  }, [projectId, loadWorkspace]);
+
+  const duration = Math.max(10, workspace?.timeline.duration_seconds ?? 0);
+  const selectedAssetData = useMemo(
+    () => workspace?.media.find((asset) => asset.id === selectedAsset),
+    [workspace, selectedAsset]
+  );
+
+  const run = async (task: () => Promise<void>, success?: string) => {
+    setBusy(true); setError(""); setNotice("");
+    try { await task(); if (success) setNotice(success); }
+    catch (e) { setError(e instanceof Error ? e.message : "Something went wrong"); }
+    finally { setBusy(false); }
+  };
+
+  const createProject = () => run(async () => {
+    if (!newTitle.trim()) throw new Error("Enter a project name first.");
+    const created = await api("/api/miniapp/projects", {
+      method: "POST", body: JSON.stringify({ title: newTitle.trim() })
+    });
+    setNewTitle("");
+    await loadProjects();
+    setProjectId(created.id);
+  }, "Project created.");
+
+  const addTrack = (kind: "video" | "image") => run(async () => {
+    if (!projectId) throw new Error("Choose a project first.");
+    const name = trackName.trim() || (kind === "video" ? "Video track" : "Image track");
+    await api(`/api/miniapp/projects/${projectId}/tracks`, {
+      method: "POST", body: JSON.stringify({ name, kind })
+    });
+    await loadWorkspace(projectId);
+  }, "Track added.");
+
+  const addSelectedMedia = () => run(async () => {
+    if (!workspace || !selectedAssetData) throw new Error("Select a media item first.");
+    const compatible = workspace.timeline.tracks.find((track) =>
+      track.kind === selectedAssetData.kind
+    );
+    if (!compatible) throw new Error(`Create a ${selectedAssetData.kind} track first.`);
+    const sourceOut = selectedAssetData.duration_seconds ??
+      (selectedAssetData.kind === "image" ? 5 : 0);
+    if (sourceOut <= 0) throw new Error("This asset has no usable duration metadata yet.");
+    await api(`/api/miniapp/projects/${projectId}/clips`, {
+      method: "POST",
+      body: JSON.stringify({
+        asset_id: selectedAssetData.id, track_id: compatible.id,
+        timeline_start: workspace.timeline.duration_seconds,
+        source_in: 0, source_out: sourceOut, playback_rate: 1
+      })
+    });
+    await loadWorkspace(projectId);
+  }, "Clip added to timeline.");
+
+  const removeSelectedClip = () => run(async () => {
+    if (!selectedClip) return;
+    await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}`, { method: "DELETE" });
+    await loadWorkspace(projectId);
+  }, "Clip removed.");
+
+  const moveSelectedClip = (seconds: number) => run(async () => {
+    if (!selectedClip) return;
+    await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}/position`, {
+      method: "PATCH", body: JSON.stringify({ timeline_start: seconds })
+    });
+    await loadWorkspace(projectId);
+  }, "Clip position updated.");
+
+  const trimSelectedClip = () => run(async () => {
+    if (!selectedClip) return;
+    const sourceIn = Number(prompt("New source-in time (seconds)", String(selectedClip.source_in)));
+    const sourceOut = Number(prompt("New source-out time (seconds)", String(selectedClip.source_out)));
+    if (!Number.isFinite(sourceIn) || !Number.isFinite(sourceOut)) throw new Error("Enter valid times.");
+    await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}/trim`, {
+      method: "PATCH", body: JSON.stringify({ source_in: sourceIn, source_out: sourceOut })
+    });
+    await loadWorkspace(projectId);
+  }, "Clip trimmed.");
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand-mark">✳</div>
+        <div><strong>just.an.edit</strong><span>Mobile editing studio</span></div>
+        <div className="connection"><i /> PRIVATE</div>
+      </header>
+
+      <section className="project-panel">
+        <div className="section-kicker">WORKSPACE</div>
+        <div className="project-row">
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Choose project">
+            <option value="">Choose a project</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+          <button className="icon-button" onClick={() => loadProjects().catch((e: Error) => setError(e.message))} title="Refresh projects">↻</button>
+        </div>
+        <div className="create-row">
+          <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="New project name" maxLength={160} />
+          <button className="primary-button" disabled={busy} onClick={createProject}>Create</button>
+        </div>
+      </section>
+
+      {error && <div className="alert error">{error}</div>}
+      {notice && <div className="alert success">{notice}</div>}
+
+      {!projectId ? (
+        <section className="empty-state"><div className="empty-icon">▧</div><h2>Your next edit starts here</h2><p>Create a project or select one to open its timeline.</p></section>
+      ) : workspace ? (
+        <>
+          <section className="preview-card">
+            <div className="preview-screen">
+              <div className="play-symbol">▶</div>
+              <span>PREVIEW</span>
+              <small>Draft preview will appear here</small>
+            </div>
+            <div className="preview-meta"><div><b>{formatTime(workspace.timeline.duration_seconds)}</b><span>Timeline length</span></div><div><b>{workspace.timeline.frame_rate} fps</b><span>Frame rate</span></div><div><b>{workspace.media.length}</b><span>Media items</span></div></div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-heading"><div><div className="section-kicker">PROJECT ASSETS</div><h2>Media library</h2></div><span className="count-pill">{workspace.media.length}</span></div>
+            {workspace.media.length === 0 ? <p className="muted">Send videos or photos to your Telegram bot first. They'll appear here when added to this project.</p> : (
+              <div className="media-list">
+                {workspace.media.map((asset) => (
+                  <button key={asset.id} className={`media-item ${selectedAsset === asset.id ? "selected" : ""}`} onClick={() => setSelectedAsset(asset.id)}>
+                    <span className={`media-icon ${asset.kind}`}>{asset.kind === "video" ? "▶" : asset.kind === "image" ? "▧" : "♫"}</span>
+                    <span className="media-copy"><b>{asset.original_filename}</b><small>{asset.kind.toUpperCase()} · {formatSize(asset.size_bytes)}{asset.duration_seconds ? ` · ${formatTime(asset.duration_seconds)}` : ""}</small></span>
+                    <span className="select-dot">{selectedAsset === asset.id ? "✓" : "+"}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <button className="wide-button" disabled={busy || !selectedAssetData} onClick={addSelectedMedia}>＋ Add selected media to timeline</button>
+          </section>
+
+          <section className="panel timeline-panel">
+            <div className="panel-heading"><div><div className="section-kicker">EDITING</div><h2>Timeline</h2></div><span className="count-pill">{workspace.timeline.tracks.length} tracks</span></div>
+            <div className="timeline-ruler"><span>00:00</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
+            {workspace.timeline.tracks.length === 0 ? <div className="timeline-empty">Add a video or image track to start arranging clips.</div> : (
+              <div className="track-list">
+                {[...workspace.timeline.tracks].sort((a,b) => a.order-b.order).map((track) => (
+                  <div className="track-row" key={track.id}>
+                    <div className="track-label"><b>{track.name}</b><small>{track.kind}</small></div>
+                    <div className="track-lane">
+                      {track.clips.map((clip) => {
+                        const asset = workspace.media.find((item) => item.id === clip.asset_id);
+                        const left = clip.timeline_start / duration * 100;
+                        const width = Math.max(2, ((clip.source_out-clip.source_in)/clip.playback_rate) / duration * 100);
+                        return <button key={clip.id} className={`clip-block ${track.kind} ${selectedClip?.id === clip.id ? "active" : ""}`} style={{left:`${left}%`,width:`${Math.min(width,100-left)}%`}} onClick={() => setSelectedClip(clip)} title={asset?.original_filename || "Timeline clip"}>{asset?.original_filename || "Clip"}</button>;
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="track-tools">
+              <input value={trackName} onChange={(e) => setTrackName(e.target.value)} aria-label="Track name" />
+              <button onClick={() => addTrack("video")} disabled={busy}>＋ Video</button>
+              <button onClick={() => addTrack("image")} disabled={busy}>＋ Image</button>
+            </div>
+            {selectedClip && <div className="clip-inspector">
+              <div><b>Selected clip</b><small>{workspace.media.find((a) => a.id === selectedClip.asset_id)?.original_filename}</small></div>
+              <div className="inspector-actions">
+                <button onClick={() => moveSelectedClip(Math.max(0, selectedClip.timeline_start - 1))} disabled={busy}>−1s</button>
+                <button onClick={() => moveSelectedClip(selectedClip.timeline_start + 1)} disabled={busy}>＋1s</button>
+                <button onClick={trimSelectedClip} disabled={busy}>Trim</button>
+                <button className="danger-button" onClick={removeSelectedClip} disabled={busy}>Delete</button>
+              </div>
+            </div>}
+          </section>
+        </>
+      ) : <div className="loading-state">Opening project…</div>}
+
+      <footer><span>just.an.edit</span><span>Phase 5 · Timeline workspace</span></footer>
+      {busy && <div className="busy-indicator">Saving changes…</div>}
+    </main>
+  );
+}

@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     api_port: int = Field(default=8000, ge=1, le=65535)
     data_dir: Path = Path("data")
     database_path: Path = Path("data/just_an_edit.sqlite3")
+    max_media_bytes: int = Field(default=512 * 1024 * 1024, ge=1)
 
 
 @lru_cache(maxsize=1)

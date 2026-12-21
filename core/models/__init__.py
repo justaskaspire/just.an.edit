@@ -1,6 +1,8 @@
 """Validated domain models shared across the application."""
 
 from core.models.entities import (
+    Caption,
+    CaptionPosition,
     Clip,
     MediaAsset,
     MediaKind,
@@ -18,6 +20,8 @@ from core.models.entities import (
 )
 
 __all__ = [
+    "Caption",
+    "CaptionPosition",
     "Clip",
     "MediaAsset",
     "MediaKind",

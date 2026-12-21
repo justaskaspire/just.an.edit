@@ -1,4 +1,6 @@
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -49,3 +51,27 @@ def test_render_rejects_unsupported_encoding_preset(tmp_path):
         FFmpeg(ffmpeg_path="ffmpeg").render_video_sequence(
             [(source, 0, 1)], tmp_path / "out.mp4", preset="ultra-secret"
         )
+
+
+def test_real_ffmpeg_renders_and_reprobes_two_clips(tmp_path):
+    ffmpeg_path, ffprobe_path = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg_path or not ffprobe_path:
+        pytest.skip("FFmpeg/FFprobe are not installed in this test environment")
+    clips = [tmp_path / "one.mp4", tmp_path / "two.mp4"]
+    for path, color in zip(clips, ("red", "blue")):
+        subprocess.run(
+            [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", f"color=c={color}:s=160x90:d=0.4",
+             "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)],
+            check=True, capture_output=True, text=True, timeout=30,
+        )
+    engine = FFmpeg(ffmpeg_path, ffprobe_path, timeout_seconds=60)
+    output = tmp_path / "joined.mp4"
+    engine.render_video_sequence(
+        [(clips[0], 0, 0.4), (clips[1], 0, 0.4)],
+        output, width=160, height=90, fps=15, crf=35,
+    )
+    info = engine.probe(output)
+    assert info.width == 160
+    assert info.height == 90
+    assert info.duration_seconds >= 0.7

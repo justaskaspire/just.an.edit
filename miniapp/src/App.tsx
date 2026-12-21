@@ -141,6 +141,16 @@ export default function App() {
     await loadWorkspace(projectId);
   }, "Clip position updated.");
 
+  const splitSelectedClip = () => run(async () => {
+    if (!selectedClip) return;
+    const splitAt = selectedClip.timeline_start +
+      ((selectedClip.source_out - selectedClip.source_in) / selectedClip.playback_rate) / 2;
+    await api(`/api/miniapp/projects/${projectId}/clips/${selectedClip.id}/split`, {
+      method: "POST", body: JSON.stringify({ timeline_position: splitAt })
+    });
+    await loadWorkspace(projectId);
+  }, "Clip split at its midpoint.");
+
   const trimSelectedClip = () => run(async () => {
     if (!selectedClip) return;
     const sourceIn = Number(prompt("New source-in time (seconds)", String(selectedClip.source_in)));
@@ -237,6 +247,7 @@ export default function App() {
               <div className="inspector-actions">
                 <button onClick={() => moveSelectedClip(Math.max(0, selectedClip.timeline_start - 1))} disabled={busy}>−1s</button>
                 <button onClick={() => moveSelectedClip(selectedClip.timeline_start + 1)} disabled={busy}>＋1s</button>
+                <button onClick={splitSelectedClip} disabled={busy}>Split</button>
                 <button onClick={trimSelectedClip} disabled={busy}>Trim</button>
                 <button className="danger-button" onClick={removeSelectedClip} disabled={busy}>Delete</button>
               </div>

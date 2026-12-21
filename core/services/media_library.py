@@ -27,7 +27,7 @@ class MediaLibrary:
         if project is None or project.status != ProjectStatus.ACTIVE:
             raise ValueError("An active project is required before adding media")
 
-        safe_name = Path(original_filename).name
+        safe_name = Path(original_filename.replace("\\", "/")).name
         if not safe_name or safe_name in {".", ".."}:
             raise ValueError("A valid original filename is required")
 

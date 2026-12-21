@@ -56,7 +56,7 @@ async def get_timeline(
 ):
     runtime = _runtime(request)
     project = runtime.project_manager.get_project(project_id)
-    if project is None or project.status.value != "active":
+    if project is None or project.status != "active":
         raise HTTPException(status_code=404, detail="Active project not found")
     timeline = runtime.timeline_editor.get_timeline(project_id)
     media = runtime.database.list_media_assets(project_id)

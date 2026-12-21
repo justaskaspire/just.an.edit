@@ -1,4 +1,4 @@
-"""Core project, media, timeline, and render-job data models.
+""""Core project, media, timeline, and render-job data models.
 
 These models describe application state only. They do not perform file I/O,
 media processing, database access, or FFmpeg command execution.
@@ -49,6 +49,12 @@ class TransitionKind(StrEnum):
     FADE = "fade"
     WIPE = "wipe"
     DIP_TO_BLACK = "dip_to_black"
+
+
+class CaptionPosition(StrEnum):
+    TOP = "top"
+    CENTER = "center"
+    BOTTOM = "bottom"
 
 
 class RenderStatus(StrEnum):
@@ -141,6 +147,23 @@ class TimelineTransition(DomainModel):
     duration_seconds: float = Field(gt=0, le=10)
 
 
+class Caption(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    text: str = Field(min_length=1, max_length=500)
+    start_seconds: float = Field(ge=0)
+    end_seconds: float = Field(gt=0)
+    position: CaptionPosition = CaptionPosition.BOTTOM
+    font_size: int = Field(default=28, ge=12, le=72)
+    text_color: str = Field(default="#FFFFFF", pattern=r"^#[0-9A-Fa-f]{6}$")
+    background_color: str | None = Field(default="#000000", pattern=r"^#[0-9A-Fa-f]{6}$")
+
+    @model_validator(mode="after")
+    def validate_caption_range(self) -> "Caption":
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Caption end time must be after its start time")
+        return self
+
+
 class Timeline(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     project_id: UUID
@@ -148,6 +171,7 @@ class Timeline(DomainModel):
     duration_seconds: float = Field(default=0, ge=0)
     tracks: list[Track] = Field(default_factory=list)
     transitions: list[TimelineTransition] = Field(default_factory=list)
+    captions: list[Caption] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_timeline_graph(self) -> "Timeline":
@@ -179,6 +203,11 @@ class Timeline(DomainModel):
                           second.timeline_start + second.timeline_duration) - max(first.timeline_start, second.timeline_start)
             if overlap + 1e-9 < transition.duration_seconds:
                 raise ValueError("Transition duration exceeds the clips' timeline overlap")
+        caption_ids = [caption.id for caption in self.captions]
+        if len(caption_ids) != len(set(caption_ids)):
+            raise ValueError("Timeline caption IDs must be unique")
+        if any(caption.end_seconds > self.duration_seconds + 1e-6 for caption in self.captions):
+            raise ValueError("Caption timing exceeds the timeline duration")
         return self
 
 

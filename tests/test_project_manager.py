@@ -170,3 +170,14 @@ def test_recover_projects_skips_archived_projects(manager):
 def test_create_project_rejects_blank_title(manager):
     with pytest.raises(ValueError, match="Project title cannot be empty"):
         manager.create_project("   ")
+
+
+def test_archived_project_cannot_be_autosaved_or_restored(manager):
+    from core.models import Timeline
+
+    project = manager.create_project("Archived project")
+    manager.archive_project(project.id)
+    with pytest.raises(ValueError, match="Archived projects cannot be edited"):
+        manager.autosave_timeline(Timeline(project_id=project.id))
+    with pytest.raises(ValueError, match="active project"):
+        manager.restore_revision(project.id, 1)

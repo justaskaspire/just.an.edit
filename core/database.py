@@ -278,6 +278,15 @@ class Database:
             return None
         return RenderJob.model_validate_json(row["payload"])
 
+    def list_render_jobs(self, project_id: UUID) -> list[RenderJob]:
+        """Return a project's render jobs from oldest to newest."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT payload FROM render_jobs WHERE project_id = ? ORDER BY created_at",
+                (str(project_id),),
+            ).fetchall()
+        return [RenderJob.model_validate_json(row["payload"]) for row in rows]
+
     def save_revision(self, revision: ProjectRevision) -> None:
         with self._connection() as connection:
             connection.execute(

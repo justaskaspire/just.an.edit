@@ -276,12 +276,24 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
     async def ffmpeg_status(message: Message) -> None:
         if not await allowed(message):
             return
-        try:
-            version = await asyncio.to_thread(runtime.render_service.ffmpeg.version)
-        except Exception as exc:
-            await message.answer(f"Editing engine unavailable: {exc}")
-            return
-        await message.answer(f"Editing engine ready.\n{version}")
+        diagnostics = await asyncio.to_thread(
+            runtime.render_service.ffmpeg.diagnostics
+        )
+        lines = [
+            "FFmpeg environment check",
+            "FFmpeg: " + ("FOUND" if diagnostics["ffmpeg_found"] else "MISSING"),
+            "FFprobe: " + ("FOUND" if diagnostics["ffprobe_found"] else "MISSING"),
+            "libx264 encoder: " + ("FOUND" if diagnostics["libx264_found"] else "MISSING"),
+        ]
+        if diagnostics.get("ffmpeg_version"):
+            lines.append(str(diagnostics["ffmpeg_version"]))
+        if diagnostics.get("ffprobe_version"):
+            lines.append(str(diagnostics["ffprobe_version"]))
+        lines.append(
+            "Render engine: READY" if diagnostics["ready"]
+            else "Render engine: NOT READY — required host components are missing."
+        )
+        await message.answer("\n".join(lines))
 
     @router.message(Command("render"))
     async def render_project(message: Message) -> None:

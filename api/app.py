@@ -31,7 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             if resolved_settings.bot_token:
                 # Fail closed: never run a bot without a configured owner ID.
-                dispatcher = create_dispatcher(resolved_settings)
+                dispatcher = create_dispatcher(resolved_settings, runtime)
                 bot = Bot(token=resolved_settings.bot_token)
                 app.state.telegram_status = "starting"
 

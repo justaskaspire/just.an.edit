@@ -165,3 +165,8 @@ def test_recover_projects_skips_archived_projects(manager):
     recovered = manager.recover_projects()
 
     assert [project.id for project in recovered] == [active.id]
+
+
+def test_create_project_rejects_blank_title(manager):
+    with pytest.raises(ValueError, match="Project title cannot be empty"):
+        manager.create_project("   ")

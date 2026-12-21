@@ -282,3 +282,70 @@ def test_real_ffmpeg_renders_dissolve_between_overlapping_clips(workspace):
     assert before[0] > 150 and before[2] < 100
     assert middle[0] > 70 and middle[2] > 70
     assert after[2] > 150 and after[0] < 100
+
+
+def test_real_ffmpeg_composites_image_track_over_video(workspace):
+    ffmpeg_path, ffprobe_path = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg_path or not ffprobe_path:
+        pytest.skip("FFmpeg/FFprobe are not installed in this test environment")
+
+    root, database, storage, _, project, library, _ = workspace
+    video_path = root / "image-base.mp4"
+    image_path = root / "overlay.png"
+    subprocess.run(
+        [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "color=c=red:s=160x90:r=15:d=1",
+         "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video_path)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    subprocess.run(
+        [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "color=c=blue:s=160x90",
+         "-frames:v", "1", str(image_path)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    video = library.add_media_file(
+        project.id, video_path, original_filename="base.mp4",
+        kind=MediaKind.VIDEO, mime_type="video/mp4",
+    )
+    image = library.add_media_file(
+        project.id, image_path, original_filename="overlay.png",
+        kind=MediaKind.IMAGE, mime_type="image/png",
+    )
+
+    editor = TimelineEditor(database)
+    video_track = editor.create_track(project.id, TrackKind.VIDEO, "Base video")
+    image_track = editor.create_track(project.id, TrackKind.IMAGE, "Image overlay")
+    editor.add_clip(
+        project.id, video.id, video_track.id,
+        timeline_start=0, source_in=0, source_out=1,
+    )
+    editor.add_clip(
+        project.id, image.id, image_track.id,
+        timeline_start=0.3, source_in=0, source_out=0.5,
+    )
+
+    renderer = ProjectRenderService(
+        database, storage, root / "renders",
+        FFmpeg(ffmpeg_path, ffprobe_path, timeout_seconds=60),
+    )
+    job, output = renderer.render_project(project, [video, image])
+    info = FFmpeg(ffmpeg_path, ffprobe_path).probe(output)
+
+    def center_pixel(timestamp):
+        frame = subprocess.run(
+            [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-ss",
+             str(timestamp), "-i", str(output), "-frames:v", "1",
+             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            check=True, capture_output=True, timeout=30,
+        ).stdout
+        center = ((info.height // 2) * info.width + info.width // 2) * 3
+        return tuple(frame[center:center + 3])
+
+    before = center_pixel(0.1)
+    during = center_pixel(0.5)
+    after = center_pixel(0.9)
+    assert job.status == "succeeded"
+    assert before[0] > 150 and before[2] < 100
+    assert during[2] > 150 and during[0] < 100
+    assert after[0] > 150 and after[2] < 100

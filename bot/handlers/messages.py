@@ -9,7 +9,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import FSInputFile, Message
 
 from bot.security import is_owner
-from core.models import MediaKind, ProjectStatus
+from core.models import MediaKind, ProjectStatus, TrackKind, TransitionKind
 from core.runtime import Runtime
 
 
@@ -272,6 +272,114 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             f"Timeline frame rate: {timeline.frame_rate} fps."
         )
 
+
+    @router.message(Command("track"))
+    async def track_command(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        parts = (command.args or "").split(maxsplit=2)
+        if project is None:
+            await message.answer("Create or select a project first.")
+            return
+        if len(parts) < 3 or parts[0].lower() != "add":
+            await message.answer("Usage: /track add <video|image|audio> <track name>")
+            return
+        try:
+            kind = TrackKind(parts[1].lower())
+            if kind not in {TrackKind.VIDEO, TrackKind.IMAGE, TrackKind.AUDIO}:
+                raise ValueError
+            track = runtime.timeline_editor.create_track(project.id, kind, parts[2])
+        except (ValueError, TypeError) as exc:
+            await message.answer(f"Could not create track: {exc or 'unsupported track kind'}")
+            return
+        await message.answer(f"Track created: {track.name} ({track.kind})\\nID: {track.id}")
+
+    @router.message(Command("timeline"))
+    async def timeline_command(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        if project is None:
+            await message.answer("Create or select a project first.")
+            return
+        parts = (command.args or "").split()
+        try:
+            if not parts:
+                timeline = runtime.timeline_editor.get_timeline(project.id)
+                lines = [
+                    f"Timeline — {project.title}",
+                    f"Frame rate: {timeline.frame_rate:g} fps",
+                    f"Duration: {timeline.duration_seconds:.3f}s",
+                    f"Tracks: {len(timeline.tracks)} | Transitions: {len(timeline.transitions)}",
+                ]
+                for track in sorted(timeline.tracks, key=lambda item: item.order):
+                    lines.append(f"\\n{track.name} [{track.kind}]")
+                    for clip in track.clips:
+                        lines.append(
+                            f"  {clip.id} | start {clip.timeline_start:.3f}s | "
+                            f"source {clip.source_in:.3f}–{clip.source_out:.3f}s | "
+                            f"rate {clip.playback_rate:g}x"
+                        )
+                await message.answer("\\n".join(lines))
+                return
+
+            action = parts[0].lower()
+            if action == "add" and len(parts) in {6, 7}:
+                clip = runtime.timeline_editor.add_clip(
+                    project.id, UUID(parts[1]), UUID(parts[2]),
+                    timeline_start=float(parts[3]), source_in=float(parts[4]),
+                    source_out=float(parts[5]),
+                    playback_rate=float(parts[6]) if len(parts) == 7 else 1.0,
+                )
+                await message.answer(f"Clip added.\\nClip ID: {clip.id}")
+            elif action == "move" and len(parts) == 3:
+                clip = runtime.timeline_editor.move_clip(
+                    project.id, UUID(parts[1]), float(parts[2])
+                )
+                await message.answer(f"Clip moved to {clip.timeline_start:.3f}s.")
+            elif action == "trim" and len(parts) == 4:
+                clip = runtime.timeline_editor.trim_clip(
+                    project.id, UUID(parts[1]),
+                    source_in=float(parts[2]), source_out=float(parts[3]),
+                )
+                await message.answer(
+                    f"Clip trimmed to source range {clip.source_in:.3f}–{clip.source_out:.3f}s."
+                )
+            elif action == "split" and len(parts) == 3:
+                left, right = runtime.timeline_editor.split_clip(
+                    project.id, UUID(parts[1]), float(parts[2])
+                )
+                await message.answer(
+                    f"Clip split into two clips.\\nLeft: {left.id}\\nRight: {right.id}"
+                )
+            elif action == "remove" and len(parts) == 2:
+                runtime.timeline_editor.remove_clip(project.id, UUID(parts[1]))
+                await message.answer("Clip removed from the timeline. The source media remains in the project.")
+            elif action == "transition" and len(parts) == 5:
+                transition = runtime.timeline_editor.add_transition(
+                    project.id, UUID(parts[1]), UUID(parts[2]),
+                    kind=TransitionKind(parts[3].lower()),
+                    duration_seconds=float(parts[4]),
+                )
+                await message.answer(
+                    f"{transition.kind} transition added ({transition.duration_seconds:.3f}s)."
+                )
+            else:
+                await message.answer(
+                    "Timeline commands:\\n"
+                    "/timeline\\n"
+                    "/timeline add <asset_id> <track_id> <start> <in> <out> [rate]\\n"
+                    "/timeline move <clip_id> <start>\\n"
+                    "/timeline trim <clip_id> <source_in> <source_out>\\n"
+                    "/timeline split <clip_id> <timeline_position>\\n"
+                    "/timeline remove <clip_id>\\n"
+                    "/timeline transition <from_id> <to_id> <dissolve|fade|wipe|dip_to_black> <seconds>\\n"
+                    "/track add <video|image|audio> <name>"
+                )
+        except (ValueError, TypeError) as exc:
+            await message.answer(f"Timeline edit failed: {exc}")
+
     @router.message(Command("ffmpeg"))
     async def ffmpeg_status(message: Message) -> None:
         if not await allowed(message):
@@ -416,8 +524,8 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         if not await allowed(message):
             return
         await message.answer(
-            "Instruction received. Project management and media storage are available; "
-            "the editing engine and AI planner are still under development."
+            "Instruction received. Project management and manual timeline editing are available. "
+            "The AI editing planner and timeline-based FFmpeg rendering are still under development."
         )
 
     return router

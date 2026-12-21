@@ -1,7 +1,8 @@
 """Timeline-aware, video-only rendering for the first supported timeline subset.
 
 Supports ordered video-track compositing, trims, playback speed, clip placement,
-and black gaps. Transitions and image/audio tracks remain unsupported.
+black gaps, and constrained video dissolves. Image/audio tracks and other transition
+styles remain unsupported.
 """
 from __future__ import annotations
 
@@ -48,9 +49,9 @@ class TimelineRenderService:
             raise EditingEngineError("Timeline does not belong to this project.")
         if timeline.duration_seconds <= 0:
             raise EditingEngineError("The timeline is empty. Add video clips before rendering.")
-        unsupported = [item for item in timeline.transitions if item.kind.value != "dissolve"]
+        unsupported = [item for item in timeline.transitions if str(item.kind) != "dissolve"]
         if unsupported:
-            kinds = ", ".join(sorted({item.kind.value for item in unsupported}))
+            kinds = ", ".join(sorted({str(item.kind) for item in unsupported}))
             raise EditingEngineError(
                 f"These transition types are not supported yet: {kinds}. Dissolve is supported."
             )
@@ -171,12 +172,13 @@ class TimelineRenderService:
                 f"d={dissolve_duration:.6f}:alpha=1"
                 if dissolve_duration is not None else ""
             )
+            pixel_format = "yuva420p" if dissolve_duration is not None else "yuv420p"
             filters.append(
                 f"[{index + 1}:v:0]trim=start={start:.6f}:end={end:.6f},"
                 f"setpts=(PTS-STARTPTS)/{speed:.8f}+{timeline_start:.6f}/TB,fps={fps},"
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
-                f"{alpha},format=yuv420p[{label}]"
+                f"{alpha},format={pixel_format}[{label}]"
             )
             filters.append(
                 f"[{previous_label}][{label}]overlay=x=0:y=0:"

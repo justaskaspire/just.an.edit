@@ -1,7 +1,6 @@
-"""Application entry point for the HTTP API.
+"""Application entry point for the HTTP API."""
 
-Telegram polling will be attached to this shared process in Phase 2.
-"""
+import os
 
 import uvicorn
 
@@ -10,10 +9,13 @@ from core.config import get_settings
 
 def main() -> None:
     settings = get_settings()
+    # FadeHost injects PORT for public web apps. Fall back to the local
+    # development setting when running outside a hosting platform.
+    port = int(os.environ.get("PORT", settings.api_port))
     uvicorn.run(
         "api.app:app",
-        host=settings.api_host,
-        port=settings.api_port,
+        host="0.0.0.0" if os.environ.get("PORT") else settings.api_host,
+        port=port,
         log_level=settings.log_level.lower(),
     )
 

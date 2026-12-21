@@ -97,7 +97,7 @@ def test_diagnostics_require_ffmpeg_ffprobe_and_libx264(monkeypatch):
 
 
 def test_diagnostics_reports_missing_libx264(monkeypatch):
-    def fake_run(args, *, timeout):
+    def fake_run(_self, args, *, timeout):
         return type("Result", (), {"stdout": "ffmpeg version 7.0\nEncoders:\n V....D h264 H.264 encoder"})()
 
     monkeypatch.setattr("editor.ffmpeg.FFmpeg._run", fake_run)

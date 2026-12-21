@@ -88,7 +88,7 @@ The feature/editing-engine branch now contains an initial FFmpeg engine:
 - Controlled FFmpeg argument construction; no shell execution and no AI-generated commands.
 - First render path concatenates the active project's video assets in upload order, normalizes them to 1280×720 at 30 fps, and encodes H.264 MP4 (CRF 26, veryfast). This first milestone is video-only; audio, photos, timeline-based clip selection, transitions, captions, and advanced controls are later phases.
 - Sequential rendering protected by a process-local lock, persisted render-job status, and output re-probing before success.
-- Telegram /ffmpeg checks the installed tools; /render creates and attempts to deliver the rendered project video.
+- Telegram /ffmpeg checks FFmpeg, FFprobe, and the required libx264 encoder separately; it reports whether this renderer is ready on the host. /render creates and attempts to deliver the rendered project video.
 
 The actual Bothosting installation has **not** been verified yet. The host must have both ffmpeg and ffprobe, a compatible H.264 encoder (libx264), enough temporary disk space, and enough CPU/time for the selected source files. The GitHub integration test exercises a real two-clip render when FFmpeg is present in the CI runner. Telegram delivery can still fail if the rendered file exceeds current platform or host transfer limits.
 

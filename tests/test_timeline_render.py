@@ -56,7 +56,7 @@ def test_project_renderer_uses_legacy_path_when_timeline_has_no_clips(workspace)
     job, output = renderer.render_project(project, [asset])
 
     assert output.read_bytes() == b"legacy-render"
-    assert job.status.value == "succeeded"
+    assert job.status == "succeeded"
 
 
 def test_project_renderer_uses_timeline_when_video_clips_exist(workspace):
@@ -72,7 +72,7 @@ def test_project_renderer_uses_timeline_when_video_clips_exist(workspace):
     job, output = renderer.render_project(project, [asset])
 
     assert output.read_bytes() == b"timeline-render"
-    assert job.status.value == "succeeded"
+    assert job.status == "succeeded"
     assert job.progress_percent == 100
     assert clip.id
 
@@ -139,7 +139,7 @@ def test_real_ffmpeg_renders_timeline_positions_and_trims(workspace):
     job, output = renderer.render_project(project, [asset])
     info = FFmpeg(ffmpeg_path, ffprobe_path).probe(output)
 
-    assert job.status.value == "succeeded"
+    assert job.status == "succeeded"
     assert info.width == 1280
     assert info.height == 720
     assert info.duration_seconds == pytest.approx(2.1, abs=0.15)

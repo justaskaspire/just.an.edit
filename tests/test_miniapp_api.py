@@ -22,8 +22,8 @@ def signed_init_data(user_id=OWNER_ID, auth_date=None):
         "user": json.dumps({"id": user_id, "first_name": "Test"}, separators=(",", ":")),
         "query_id": "AAE-test",
     }
-    check = "\\n".join(f"{key}={value}" for key, value in sorted(values.items()))
-    secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    check = "\n".join(f"{key}={value}" for key, value in sorted(values.items()))
+    secret = hmac.new(BOT_TOKEN.encode(), b"WebAppData", hashlib.sha256).digest()
     values["hash"] = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
     return urlencode(values)
 

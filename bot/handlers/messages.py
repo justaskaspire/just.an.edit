@@ -229,7 +229,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         lines = [f"Media in {project.title}:"]
         for asset in assets[:40]:
             lines.append(
-                f"• {asset.original_filename} — {asset.kind}, {asset.size_bytes} bytes"
+                f"• {asset.original_filename} — {asset.kind}, {asset.size_bytes} bytes\\n  ID: {asset.id}"
             )
         await message.answer("\n".join(lines))
 
@@ -318,10 +318,10 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
                     f"Tracks: {len(timeline.tracks)} | Transitions: {len(timeline.transitions)}",
                 ]
                 for track in sorted(timeline.tracks, key=lambda item: item.order):
-                    lines.append(f"\\n{track.name} [{track.kind}]")
+                    lines.append(f"\\n{track.name} [{track.kind}] | ID: {track.id}")
                     for clip in track.clips:
                         lines.append(
-                            f"  {clip.id} | start {clip.timeline_start:.3f}s | "
+                            f"  Clip: {clip.id} | Asset: {clip.asset_id} | start {clip.timeline_start:.3f}s | "
                             f"source {clip.source_in:.3f}–{clip.source_out:.3f}s | "
                             f"rate {clip.playback_rate:g}x"
                         )

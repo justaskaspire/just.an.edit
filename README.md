@@ -45,16 +45,16 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 3 — Project Manager**  
-**Overall progress: 2 of 10 phases completed; Phase 3 implementation complete, CI verification pending**  
+**Current phase: 4 — Editing Engine (ready to start)**  
+**Overall progress: 3 of 10 phases completed**  
 Phases 1 and 2 are complete. Phase 2 was verified in the live Bothosting deployment: the private Telegram bot starts and responds to `/start`. Phase 3 implementation is now underway on `feature/project-manager`.
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
 | 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Completed — implementation and GitHub Actions tests passed |
 | 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ✅ Completed — deployed on Bothosting; live `/start` response verified |
-| 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | 🟡 Implementation complete — project/media persistence, folders, duplication, autosave, revision restoration, startup recovery, Telegram project commands, and upload intake implemented; final CI verification pending |
-| 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Not started |
+| 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | ✅ Completed — project/media persistence, folders, duplication, autosave, revision restoration, startup recovery, Telegram project commands, and upload intake; GitHub Actions passed (59 tests) |
+| 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Ready to start |
 | 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | ⚪ Not started |
 | 6 | Audio & Captions | Handle original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | ⚪ Not started |
 | 7 | AI Editing Brain | Interpret instructions, analyze media creatively, plan stories, and generate structured editing timelines. | ⚪ Not started |
@@ -90,7 +90,7 @@ A phase is only marked complete after its implementation and tests are complete.
 ## Deployment configuration
 
 For the current combined FastAPI and Telegram polling process, keep the currently verified deployment on
-`feature/telegram-integration` until the Phase 3 branch passes CI and is ready for a controlled deployment as a Python web application and start it
+`feature/telegram-integration` while Phase 3 is CI-verified on `feature/project-manager`; switch the deployment branch only after a controlled deployment is explicitly approved. Run it
 with `python main.py`.
 
 Configure these environment variables in the hosting dashboard (never commit

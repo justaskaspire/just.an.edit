@@ -11,7 +11,7 @@ from core.services.media_library import MediaLibrary
 from core.services.media_storage import MediaStorage
 from core.services.project_manager import ProjectManager
 from core.services.timeline_editor import TimelineEditor
-from editor.ffmpeg import RenderService
+from editor.project_renderer import ProjectRenderService
 
 
 @dataclass(slots=True)
@@ -24,7 +24,7 @@ class Runtime:
     media_library: MediaLibrary
     project_manager: ProjectManager
     timeline_editor: TimelineEditor
-    render_service: RenderService
+    render_service: ProjectRenderService
     active_project_id: UUID | None = None
 
     @classmethod
@@ -41,7 +41,7 @@ class Runtime:
             media_library=MediaLibrary(database, storage),
             project_manager=ProjectManager(database),
             timeline_editor=TimelineEditor(database),
-            render_service=RenderService(database, storage, settings.data_dir / "rendered"),
+            render_service=ProjectRenderService(database, storage, settings.data_dir / "rendered"),
         )
 
     def initialize(self) -> None:

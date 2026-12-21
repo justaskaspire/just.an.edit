@@ -55,6 +55,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/duplicate [project_id] — duplicate a project and its media\n"
             "/archive [project_id] — archive a project\n"
             "/folder <name> — create a folder\n"
+            "/folders — list folders\n"
             "/move <folder_id|none> — organize the active project\n"
             "/media — list active project media\n"
             "/status — check project storage status\n"
@@ -167,6 +168,20 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             return
         await message.answer(f"Folder created: {folder.name}\nID: {folder.id}")
 
+    @router.message(Command("folders"))
+    async def list_folders(message: Message) -> None:
+        if not await allowed(message):
+            return
+        folders = runtime.project_manager.list_folders()
+        if not folders:
+            await message.answer("No folders yet. Create one with /folder <name>.")
+            return
+        await message.answer(
+            "Project folders:\n" + "\n".join(
+                f"• {folder.name}\n  {folder.id}" for folder in folders
+            )
+        )
+
     @router.message(Command("move"))
     async def move_project(message: Message, command: CommandObject) -> None:
         if not await allowed(message):
@@ -205,7 +220,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         lines = [f"Media in {project.title}:"]
         for asset in assets[:40]:
             lines.append(
-                f"• {asset.original_filename} — {asset.kind.value}, {asset.size_bytes} bytes"
+                f"• {asset.original_filename} — {asset.kind}, {asset.size_bytes} bytes"
             )
         await message.answer("\n".join(lines))
 

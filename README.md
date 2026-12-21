@@ -45,8 +45,8 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 6 — Audio & Captions (starting)**  
-**Overall progress: 5 of 10 phases completed; Phase 6 starting**
+**Current phase: 6 — Audio & Captions (in progress)**  
+**Overall progress: 5 of 10 phases completed; Phase 6 implementation underway**
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
@@ -55,7 +55,7 @@ This is the intended architecture, not a claim that these components have alread
 | 3 | Project Manager | Projects, media assets, folders, autosave, recovery, duplication, and revisions. | ✅ Complete — implementation and 59 tests passed |
 | 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified on Fadehost; user confirmed single-clip and two-clip renders; CI passed |
 | 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed Mini App loads on Fadehost |
-| 6 | Audio & Captions | Original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | 🟡 Starting |
+| 6 | Audio & Captions | Original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | 🟡 In progress — audio mixing and timed caption implementation; 106 tests pass and Mini App build succeeds |
 | 7 | AI Editing Brain | Instruction interpretation, media analysis, creative planning, and structured timeline generation. | ⚪ Not started |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Effects, color grading, keyframes, and richer creative tools. | ⚪ Not started |
@@ -89,6 +89,12 @@ The `feature/timeline-system` branch delivered:
 
 GitHub Actions verified the Python tests, FFmpeg integration tests, and frontend build on the Phase 5 branch. The user deployed the branch to Fadehost and confirmed that the Mini App loads. The live Fadehost timeline-render path has not been separately confirmed. Audio rendering and captions are intentionally Phase 6 work. Only the currently implemented dissolve layout is supported; broader transition types/layouts remain future work.
 
+### Phase 6 implementation notes
+
+The current `feature/audio-captions` branch implements per-clip audio volume, mute, and fades; source audio preservation; dedicated audio tracks; timeline placement and basic mixing; and audio metadata inspection for Telegram audio uploads. Timed captions are persisted in timeline revisions with start/end times, top/center/bottom placement, font size, text color, and optional outline/background treatment. The authenticated Mini App API supports caption create/update/delete, and the Mini App exposes add/edit/delete controls. The renderer burns captions using a generated ASS subtitle file and the FFmpeg `ass` filter; temporary caption files are removed after rendering.
+
+GitHub Actions on the current implementation passed the Mini App production build and **106 Python tests**, including real FFmpeg audio-mix and caption-render integration tests. This is CI verification, not a live Fadehost deployment test. Fadehost's FFmpeg build must still be checked for the ASS/libass filter before Phase 6 can be considered deployment-ready.
+
 ### Phase 6 scope
 
 Implement audio and caption capabilities on top of the Phase 5 timeline:
@@ -114,7 +120,7 @@ A phase is marked complete after its scoped implementation and relevant automate
 
 ## Deployment configuration
 
-The active hosting provider is **Fadehost**. The current working branch is `feature/timeline-system`; Phase 6 development will continue on `feature/audio-captions`. The Mini App is served by the FastAPI application when the frontend build output exists. Use `python main.py` as the start command and build the frontend with:
+The active hosting provider is **Fadehost**. The current Phase 6 working branch is `feature/audio-captions`. The completed Phase 5 baseline remains on `feature/timeline-system`. The Mini App is served by the FastAPI application when the frontend build output exists. Use `python main.py` as the start command and build the frontend with:
 
 ```sh
 cd miniapp && npm install --no-package-lock && npm run build

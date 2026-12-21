@@ -45,8 +45,8 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 4 — Editing Engine (ready to start)**  
-**Overall progress: 3 of 10 phases completed**  
+**Current phase: 4 — Editing Engine (in progress)**  
+**Overall progress: 3 of 10 phases completed; Phase 4 in progress**  
 Phases 1 and 2 are complete. Phase 2 was verified in the live Bothosting deployment: the private Telegram bot starts and responds to `/start`. Phase 3 implementation is now underway on `feature/project-manager`.
 
 | # | Phase | What it covers | Status |
@@ -54,7 +54,7 @@ Phases 1 and 2 are complete. Phase 2 was verified in the live Bothosting deploym
 | 1 | Foundation | Establish the project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Completed — implementation and GitHub Actions tests passed |
 | 2 | Telegram Integration | Connect the private bot, authenticate the owner, and receive media and editing instructions. | ✅ Completed — deployed on Bothosting; live `/start` response verified |
 | 3 | Project Manager | Manage multiple projects, media assets, folders, autosave, recovery, duplication, and revisions. | ✅ Completed — project/media persistence, folders, duplication, autosave, revision restoration, startup recovery, Telegram project commands, and upload intake; GitHub Actions passed (59 tests) |
-| 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | ⚪ Ready to start |
+| 4 | Editing Engine | Build reliable FFmpeg operations for combining, trimming, transforming, and rendering media. | 🟡 In progress — safe FFmpeg/FFprobe wrapper, sequential project renderer, owner-only /ffmpeg and /render commands, and integration tests added; host compatibility still unverified |
 | 5 | Timeline System | Define editable multitrack timelines, clip timing, transitions, dependencies, and timeline revisions. | ⚪ Not started |
 | 6 | Audio & Captions | Handle original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | ⚪ Not started |
 | 7 | AI Editing Brain | Interpret instructions, analyze media creatively, plan stories, and generate structured editing timelines. | ⚪ Not started |
@@ -78,6 +78,19 @@ The current `feature/project-manager` branch includes:
 Telegram project commands: `/new`, `/projects`, `/open`, `/duplicate`, `/archive`, `/folder`, `/folders`, `/move`, `/media`, `/revisions`, and `/restore`.
 
 The configured per-file media cap defaults to 512 MiB and can be changed with `MAX_MEDIA_BYTES`. Actual uploads remain subject to Telegram download restrictions and the hosting provider's disk, memory, and network limits; successful local storage does not guarantee every Telegram file can be downloaded on the current host.
+
+### Phase 4 implementation notes
+
+The feature/editing-engine branch now contains an initial FFmpeg engine:
+
+- FFmpeg/FFprobe executable detection and version check.
+- Technical video inspection (duration, dimensions, frame rate, codecs, and audio presence).
+- Controlled FFmpeg argument construction; no shell execution and no AI-generated commands.
+- First render path concatenates the active project's video assets in upload order, normalizes them to 1280×720 at 30 fps, and encodes H.264 MP4 (CRF 26, veryfast). This first milestone is video-only; audio, photos, timeline-based clip selection, transitions, captions, and advanced controls are later phases.
+- Sequential rendering protected by a process-local lock, persisted render-job status, and output re-probing before success.
+- Telegram /ffmpeg checks the installed tools; /render creates and attempts to deliver the rendered project video.
+
+The actual Bothosting installation has **not** been verified yet. The host must have both ffmpeg and ffprobe, a compatible H.264 encoder (libx264), enough temporary disk space, and enough CPU/time for the selected source files. The GitHub integration test exercises a real two-clip render when FFmpeg is present in the CI runner. Telegram delivery can still fail if the rendered file exceeds current platform or host transfer limits.
 
 ### Status key
 

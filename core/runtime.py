@@ -10,6 +10,7 @@ from core.database import Database
 from core.services.media_library import MediaLibrary
 from core.services.media_storage import MediaStorage
 from core.services.project_manager import ProjectManager
+from core.services.timeline_editor import TimelineEditor
 from editor.ffmpeg import RenderService
 
 
@@ -22,6 +23,7 @@ class Runtime:
     media_storage: MediaStorage
     media_library: MediaLibrary
     project_manager: ProjectManager
+    timeline_editor: TimelineEditor
     render_service: RenderService
     active_project_id: UUID | None = None
 
@@ -38,6 +40,7 @@ class Runtime:
             media_storage=storage,
             media_library=MediaLibrary(database, storage),
             project_manager=ProjectManager(database),
+            timeline_editor=TimelineEditor(database),
             render_service=RenderService(database, storage, settings.data_dir / "rendered"),
         )
 

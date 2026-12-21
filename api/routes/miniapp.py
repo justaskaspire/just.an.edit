@@ -44,6 +44,13 @@ class ClipSplit(BaseModel):
     timeline_position: float = Field(ge=0)
 
 
+class ClipAudioUpdate(BaseModel):
+    audio_volume: float | None = Field(default=None, ge=0, le=2)
+    audio_muted: bool | None = None
+    audio_fade_in_seconds: float | None = Field(default=None, ge=0, le=60)
+    audio_fade_out_seconds: float | None = Field(default=None, ge=0, le=60)
+
+
 class TransitionCreate(BaseModel):
     from_clip_id: UUID
     to_clip_id: UUID
@@ -176,6 +183,27 @@ async def trim_clip(
             project_id, clip_id,
             source_in=payload.source_in,
             source_out=payload.source_out,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return clip.model_dump(mode="json")
+
+
+@router.patch("/projects/{project_id}/clips/{clip_id}/audio")
+async def update_clip_audio(
+    project_id: UUID,
+    clip_id: UUID,
+    payload: ClipAudioUpdate,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    try:
+        clip = runtime.timeline_editor.set_clip_audio(
+            project_id, clip_id, **payload.model_dump(exclude_unset=True, exclude_none=True)
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -236,3 +236,54 @@ def test_archived_project_cannot_be_edited(workspace):
     manager.archive_project(project.id)
     with pytest.raises(TimelineEditError, match="active project"):
         editor.create_track(project.id, TrackKind.VIDEO, "Main")
+
+
+def test_clip_audio_settings_are_validated_and_saved_as_revision(workspace):
+    database, _, editor, project, video, _ = workspace
+    track = editor.create_track(project.id, TrackKind.VIDEO, "Main")
+    clip = editor.add_clip(
+        project.id, video.id, track.id,
+        timeline_start=0, source_in=0, source_out=8,
+    )
+
+    updated = editor.set_clip_audio(
+        project.id, clip.id,
+        audio_volume=0.6,
+        audio_muted=False,
+        audio_fade_in_seconds=1.0,
+        audio_fade_out_seconds=2.0,
+    )
+
+    saved = database.get_timeline(project.id).tracks[0].clips[0]
+    assert updated.audio_volume == pytest.approx(0.6)
+    assert saved.audio_fade_in_seconds == pytest.approx(1.0)
+    assert saved.audio_fade_out_seconds == pytest.approx(2.0)
+    assert database.list_revisions(project.id)[-1].note == "Updated clip audio settings"
+
+
+def test_clip_audio_settings_reject_invalid_volume_and_excessive_fades(workspace):
+    _, _, editor, project, video, _ = workspace
+    track = editor.create_track(project.id, TrackKind.VIDEO, "Main")
+    clip = editor.add_clip(
+        project.id, video.id, track.id,
+        timeline_start=0, source_in=0, source_out=3,
+    )
+    with pytest.raises(ValueError):
+        editor.set_clip_audio(project.id, clip.id, audio_volume=3.0)
+    with pytest.raises(ValueError, match="fade durations"):
+        editor.set_clip_audio(
+            project.id, clip.id,
+            audio_fade_in_seconds=2.0,
+            audio_fade_out_seconds=2.0,
+        )
+
+
+def test_audio_controls_reject_image_clips(workspace):
+    _, _, editor, project, _, image = workspace
+    track = editor.create_track(project.id, TrackKind.IMAGE, "Stills")
+    clip = editor.add_clip(
+        project.id, image.id, track.id,
+        timeline_start=0, source_in=0, source_out=2,
+    )
+    with pytest.raises(TimelineEditError, match="only available"):
+        editor.set_clip_audio(project.id, clip.id, audio_muted=True)

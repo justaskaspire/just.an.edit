@@ -1,13 +1,18 @@
-"""Initial owner-only Telegram conversation handlers."""
+"""Owner-only Telegram handlers for project management and media intake."""
+
+from pathlib import Path
+from uuid import UUID, uuid4
 
 from aiogram import F, Router
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import Message
 
 from bot.security import is_owner
+from core.models import MediaKind, ProjectStatus
+from core.runtime import Runtime
 
 
-def create_message_router(owner_telegram_id: int) -> Router:
+def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
     router = Router(name="owner_messages")
 
     async def allowed(message: Message) -> bool:
@@ -17,14 +22,25 @@ def create_message_router(owner_telegram_id: int) -> Router:
         await message.answer("Sorry, this bot is private.")
         return False
 
+    def current_project():
+        project_id = runtime.active_project_id
+        project = runtime.project_manager.get_project(project_id) if project_id else None
+        if project is None or project.status != ProjectStatus.ACTIVE:
+            projects = runtime.project_manager.list_projects(include_archived=False)
+            project = projects[0] if projects else None
+            runtime.active_project_id = project.id if project else None
+        return project
+
     @router.message(CommandStart())
     async def start(message: Message) -> None:
         if not await allowed(message):
             return
+        project = current_project()
+        active_line = f"Active project: {project.title}" if project else "No project selected. Use /new <title>."
         await message.answer(
             "Welcome to just.an.edit!\n\n"
-            "Send me editing instructions or upload media. "
-            "Use /help to see the current commands."
+            f"{active_line}\n"
+            "Use /help to see project commands. Upload media after selecting a project."
         )
 
     @router.message(Command("help"))
@@ -32,21 +48,179 @@ def create_message_router(owner_telegram_id: int) -> Router:
         if not await allowed(message):
             return
         await message.answer(
-            "just.an.edit — private video editing assistant\n\n"
-            "/start — start the bot\n"
-            "/help — show commands\n"
-            "/status — check the integration status\n\n"
-            "You can also send a video, photo, audio file, or editing instruction."
+            "just.an.edit — private project workspace\n\n"
+            "/new <title> — create a project\n"
+            "/projects — list projects\n"
+            "/open <project_id> — select a project\n"
+            "/duplicate [project_id] — duplicate a project and its media\n"
+            "/archive [project_id] — archive a project\n"
+            "/folder <name> — create a folder\n"
+            "/move <folder_id|none> — organize the active project\n"
+            "/media — list active project media\n"
+            "/status — check project storage status\n"
+            "/help — show commands\n\n"
+            "Send a video, photo, or audio file to add it to the active project."
         )
+
+    @router.message(Command("new"))
+    async def new_project(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        title = (command.args or "").strip() or "Untitled project"
+        try:
+            project = runtime.project_manager.create_project(title)
+        except Exception as exc:
+            await message.answer(f"Could not create project: {exc}")
+            return
+        runtime.active_project_id = project.id
+        await message.answer(
+            f"Project created and selected: {project.title}\nID: {project.id}"
+        )
+
+    @router.message(Command("projects"))
+    async def projects(message: Message) -> None:
+        if not await allowed(message):
+            return
+        items = runtime.project_manager.list_projects()
+        if not items:
+            await message.answer("No projects yet. Create one with /new <title>.")
+            return
+        lines = ["Your projects:"]
+        for project in items[:30]:
+            marker = " ▶" if project.id == runtime.active_project_id else ""
+            state = "archived" if project.status == ProjectStatus.ARCHIVED else "active"
+            lines.append(f"• {project.title} [{state}]{marker}\n  {project.id}")
+        await message.answer("\n".join(lines))
+
+    @router.message(Command("open"))
+    async def open_project(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        try:
+            project_id = UUID((command.args or "").strip())
+        except ValueError:
+            await message.answer("Usage: /open <project_id>")
+            return
+        project = runtime.project_manager.get_project(project_id)
+        if project is None or project.status != ProjectStatus.ACTIVE:
+            await message.answer("Active project not found.")
+            return
+        runtime.active_project_id = project.id
+        await message.answer(f"Selected: {project.title}")
+
+    @router.message(Command("duplicate"))
+    async def duplicate_project(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        args = (command.args or "").strip()
+        try:
+            source_id = UUID(args) if args else (
+                current_project().id if current_project() else None
+            )
+            if source_id is None:
+                raise ValueError
+            duplicate = runtime.media_library.duplicate_project(source_id)
+        except ValueError as exc:
+            await message.answer(f"Could not duplicate project: {exc}")
+            return
+        except Exception:
+            await message.answer("Project duplication failed. The original project was not changed.")
+            return
+        runtime.active_project_id = duplicate.id
+        await message.answer(
+            f"Project duplicated and selected: {duplicate.title}\nID: {duplicate.id}"
+        )
+
+    @router.message(Command("archive"))
+    async def archive_project(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        args = (command.args or "").strip()
+        try:
+            project_id = UUID(args) if args else (
+                current_project().id if current_project() else None
+            )
+        except ValueError:
+            await message.answer("Usage: /archive [project_id]")
+            return
+        if project_id is None:
+            await message.answer("There is no active project to archive.")
+            return
+        archived = runtime.project_manager.archive_project(project_id)
+        if archived is None:
+            await message.answer("Project not found.")
+            return
+        if runtime.active_project_id == archived.id:
+            runtime.active_project_id = None
+            current_project()
+        await message.answer(f"Archived: {archived.title}")
+
+    @router.message(Command("folder"))
+    async def create_folder(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        name = (command.args or "").strip()
+        try:
+            folder = runtime.project_manager.create_folder(name)
+        except ValueError as exc:
+            await message.answer(str(exc))
+            return
+        await message.answer(f"Folder created: {folder.name}\nID: {folder.id}")
+
+    @router.message(Command("move"))
+    async def move_project(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        if project is None:
+            await message.answer("Create or select a project first.")
+            return
+        raw = (command.args or "").strip()
+        if not raw:
+            await message.answer("Usage: /move <folder_id|none>")
+            return
+        try:
+            folder_id = None if raw.lower() == "none" else UUID(raw)
+            moved = runtime.project_manager.move_project(project.id, folder_id)
+        except ValueError as exc:
+            await message.answer(str(exc))
+            return
+        await message.answer(
+            f"Moved {moved.title} to "
+            + ("Unfiled" if moved.folder_id is None else f"folder {moved.folder_id}")
+        )
+
+    @router.message(Command("media"))
+    async def list_media(message: Message) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        if project is None:
+            await message.answer("Create a project first with /new <title>.")
+            return
+        assets = runtime.media_library.list_media(project.id)
+        if not assets:
+            await message.answer(f"No media saved in {project.title} yet.")
+            return
+        lines = [f"Media in {project.title}:"]
+        for asset in assets[:40]:
+            lines.append(
+                f"• {asset.original_filename} — {asset.kind.value}, {asset.size_bytes} bytes"
+            )
+        await message.answer("\n".join(lines))
 
     @router.message(Command("status"))
     async def status(message: Message) -> None:
         if not await allowed(message):
             return
-        await message.answer(
-            "Telegram integration: connected\n"
-            "Project storage and editing engine: not implemented yet."
-        )
+        project = current_project()
+        lines = [
+            "Telegram integration: connected",
+            f"Project storage: ready ({runtime.media_storage.max_bytes} bytes per file limit)",
+            f"Projects: {len(runtime.project_manager.list_projects())}",
+            f"Active project: {project.title if project else 'none'}",
+        ]
+        await message.answer("\n".join(lines))
 
     @router.message(
         F.photo | F.video | F.audio | F.document | F.animation |
@@ -55,26 +229,71 @@ def create_message_router(owner_telegram_id: int) -> Router:
     async def media_intake(message: Message) -> None:
         if not await allowed(message):
             return
+        project = current_project()
+        if project is None:
+            await message.answer("Create a project first with /new <title>, then upload again.")
+            return
 
         media = (
+            message.photo[-1] if message.photo else
             message.video or message.audio or message.document or
             message.animation or message.voice or message.video_note
         )
+        mime_type = getattr(media, "mime_type", None)
+        filename = getattr(media, "file_name", None)
         if message.photo:
+            kind = MediaKind.IMAGE
+            filename = filename or f"photo_{media.file_unique_id}.jpg"
+            mime_type = mime_type or "image/jpeg"
+        elif message.audio or message.voice:
+            kind = MediaKind.AUDIO
+            filename = filename or f"audio_{media.file_unique_id}.ogg"
+        elif message.video or message.animation or message.video_note:
+            kind = MediaKind.VIDEO
+            filename = filename or f"video_{media.file_unique_id}.mp4"
+        elif mime_type and mime_type.startswith("image/"):
+            kind = MediaKind.IMAGE
+        elif mime_type and mime_type.startswith("video/"):
+            kind = MediaKind.VIDEO
+        elif mime_type and mime_type.startswith("audio/"):
+            kind = MediaKind.AUDIO
+        else:
+            await message.answer("Unsupported file type. Send a photo, video, or audio file.")
+            return
+
+        file_size = getattr(media, "file_size", None)
+        if file_size is not None and file_size > runtime.media_storage.max_bytes:
             await message.answer(
-                "Photo received. Media downloading and project storage "
-                "will be added in Phase 3. This photo has not been saved."
+                f"File is too large. Current per-file limit: "
+                f"{runtime.media_storage.max_bytes} bytes."
             )
             return
 
-        name = getattr(media, "file_name", None) or "not provided"
-        size = getattr(media, "file_size", None)
-        size_text = f"{size} bytes" if size is not None else "unknown"
+        suffix = Path(filename).suffix or ".bin"
+        temp_path = runtime.settings.data_dir / "tmp" / f"{uuid4().hex}{suffix}"
+        try:
+            await message.bot.download(media, destination=temp_path)
+            with temp_path.open("rb") as source:
+                asset = runtime.media_library.add_media(
+                    project.id,
+                    source,
+                    original_filename=filename,
+                    kind=kind,
+                    mime_type=mime_type,
+                )
+        except Exception as exc:
+            await message.answer(
+                "I couldn't save that media. It may exceed the host or Telegram "
+                f"download limits. Details: {type(exc).__name__}"
+            )
+            return
+        finally:
+            temp_path.unlink(missing_ok=True)
+
         await message.answer(
-            f"Media received: {name}\n"
-            f"Size: {size_text}\n\n"
-            "This is an intake check only. The file has not been downloaded "
-            "or saved; project storage is coming in Phase 3."
+            f"Saved to {project.title}: {asset.original_filename}\n"
+            f"Type: {asset.kind.value}\nSize: {asset.size_bytes} bytes\n"
+            f"Use /media to list project media."
         )
 
     @router.message(F.text)
@@ -82,9 +301,8 @@ def create_message_router(owner_telegram_id: int) -> Router:
         if not await allowed(message):
             return
         await message.answer(
-            "Editing instruction received. The project manager and AI editing "
-            "planner are not connected yet, so this message has not been saved "
-            "or turned into an edit."
+            "Instruction received. Project management and media storage are available; "
+            "the editing engine and AI planner are still under development."
         )
 
     return router

@@ -95,7 +95,8 @@ class MediaLibrary:
 
         source_timeline = self.database.get_timeline(project_id)
         if source_timeline is None:
-            raise ValueError("Source project has no timeline")
+            # Older or manually imported projects may not yet have a timeline row.
+            source_timeline = Timeline(project_id=project_id)
 
         new_project = Project(
             title=(title if title is not None else f"{source_project.title} copy"),

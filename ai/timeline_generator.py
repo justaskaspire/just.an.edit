@@ -21,6 +21,9 @@ class TimelineGenerator:
         *,
         frame_rate: float = 30.0,
     ) -> EditingPlan:
+        if not math.isfinite(frame_rate) or not 0 < frame_rate <= 240:
+            raise ValueError("Timeline frame rate must be finite and between 0 and 240 FPS.")
+
         project_assets = [asset for asset in assets if asset.project_id == project_id]
         visual_assets = [asset for asset in project_assets if asset.kind in {MediaKind.VIDEO, MediaKind.IMAGE}]
         audio_assets = [asset for asset in project_assets if asset.kind == MediaKind.AUDIO]

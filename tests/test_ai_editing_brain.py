@@ -121,3 +121,35 @@ def test_editing_intent_rejects_non_finite_or_unbounded_fields():
             original_instruction="Make a video",
             constraints=["constraint"] * 21,
         )
+
+
+@pytest.mark.parametrize("bad_duration", [float("nan"), float("inf")])
+def test_timeline_generator_skips_video_with_non_finite_duration(bad_duration):
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="corrupt.mp4", storage_key="corrupt.mp4", size_bytes=10,
+        duration_seconds=5,
+    ).model_copy(update={"duration_seconds": bad_duration})
+    intent = InstructionInterpreter().interpret("Make a video")
+    plan = TimelineGenerator().generate(project_id, [video], intent)
+    assert not plan.timeline.tracks
+    assert any(w.code == "invalid_video_duration" for w in plan.warnings)
+
+
+def test_timeline_generator_skips_audio_with_non_finite_duration():
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="clip.mp4", storage_key="clip.mp4", size_bytes=10,
+        duration_seconds=5,
+    )
+    audio = MediaAsset(
+        project_id=project_id, kind=MediaKind.AUDIO,
+        original_filename="corrupt.mp3", storage_key="corrupt.mp3", size_bytes=10,
+        duration_seconds=5,
+    ).model_copy(update={"duration_seconds": float("nan")})
+    intent = InstructionInterpreter().interpret("Make a video with background music")
+    plan = TimelineGenerator().generate(project_id, [video, audio], intent)
+    assert all(track.kind != TrackKind.AUDIO for track in plan.timeline.tracks)
+    assert any(w.code == "invalid_audio_duration" for w in plan.warnings)

@@ -55,7 +55,7 @@ def test_sends_bounded_base64_frames_and_validates_structured_response(monkeypat
             return FakeResponse()
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode())
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode())
     result = asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
         instruction="Make a calm travel montage",
         frames=[frame],
@@ -65,7 +65,7 @@ def test_sends_bounded_base64_frames_and_validates_structured_response(monkeypat
     assert result.caption == "A person walking"
     assert captured["payload"]["model"] == "openrouter/free"
     image_part = next(part for part in captured["payload"]["messages"][1]["content"] if part["type"] == "image_url")
-    assert image_part["image_url"]["url"].endswith(base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode())
+    assert image_part["image_url"]["url"].endswith(base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode())
 
 
 def test_rejects_too_many_frames_and_bad_image_data():
@@ -113,7 +113,7 @@ def test_provider_rejects_visual_analysis_for_unsubmitted_frame_timestamp(monkey
             return FakeResponse()
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode())
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode())
     with pytest.raises(AIProviderError, match="unrequested frame timestamp"):
         asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
             instruction="Describe this",
@@ -180,7 +180,7 @@ def test_provider_rejects_more_results_than_submitted_frames(monkeypatch):
             return FakeResponse()
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode())
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode())
     with pytest.raises(AIProviderError, match="unrequested or duplicate"):
         asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
             instruction="Describe this",

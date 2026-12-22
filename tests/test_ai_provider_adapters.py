@@ -93,6 +93,7 @@ def test_gemini_requires_free_project_and_exact_approved_model():
     provider = GeminiProvider(
         api_key="key", model="gemini-3.6-flash",
         free_tier_confirmed=True, approved_model_ids={"gemini-3.6-flash"},
+        allow_google_data_use=True,
     )
     assert provider.model == "gemini-3.6-flash"
 
@@ -105,6 +106,7 @@ def test_gemini_structured_request(monkeypatch):
     provider = GeminiProvider(
         api_key="secret", model="gemini-3.6-flash",
         free_tier_confirmed=True, approved_model_ids={"gemini-3.6-flash"},
+        allow_google_data_use=True,
     )
     result = asyncio.run(provider.generate_structured(
         task="plan", system_prompt="system", user_prompt="user", response_model=Result,

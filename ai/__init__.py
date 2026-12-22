@@ -13,3 +13,5 @@ __all__ = [
     "ProviderRegistry",
     "TimelineGenerator",
 ]
+
+from ai.scene_analyzer import SceneAnalyzer, SceneAnalysisError, SceneBoundary

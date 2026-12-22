@@ -31,8 +31,8 @@ def test_interpreter_accepts_compact_duration_units(duration_text):
     assert intent.target_duration_seconds == expected
 
 
-@pytest.mark.parametrize("duration_text", ["0s", "3601 seconds", "61 minutes"])
-def test_interpreter_rejects_out_of_range_target_durations(duration_text):
+@pytest.mark.parametrize("duration_text", ["0s", "3601 seconds", "61 minutes", "-30s", "+30s", "-1 minute"])
+def test_interpreter_rejects_out_of_range_or_signed_target_durations(duration_text):
     with pytest.raises(ValueError, match="Target duration must be greater than 0"):
         InstructionInterpreter().interpret(f"Make a video for {duration_text}")
 

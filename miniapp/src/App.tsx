@@ -26,6 +26,7 @@ type AIPlanPreview = {
     pace: string;
     estimated_duration_seconds: number;
     decisions: Array<{
+      asset_name: string;
       scene_index: number;
       source_in_seconds: number;
       source_out_seconds: number;
@@ -425,7 +426,7 @@ export default function App() {
                   <b>Shot proposal · {aiPreview.creative_decisions.pace} pace</b>
                   <p>Estimated sequence: {aiPreview.creative_decisions.estimated_duration_seconds.toFixed(1)}s</p>
                   {aiPreview.creative_decisions.decisions.map((decision, index) => <small key={index}>
-                    Scene {decision.scene_index} · {decision.action.replaceAll("_", " ")} · source {decision.source_in_seconds.toFixed(1)}–{decision.source_out_seconds.toFixed(1)}s · timeline {decision.timeline_start_seconds.toFixed(1)}s · {decision.duration_seconds.toFixed(1)}s
+                    {decision.asset_name} · Scene {decision.scene_index} · {decision.action.replaceAll("_", " ")} · source {decision.source_in_seconds.toFixed(1)}–{decision.source_out_seconds.toFixed(1)}s · timeline {decision.timeline_start_seconds.toFixed(1)}s · {decision.duration_seconds.toFixed(1)}s
                     <br />{decision.rationale}
                   </small>)}
                   <small>{aiPreview.creative_decisions.method_note}</small>

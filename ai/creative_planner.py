@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -127,6 +128,27 @@ class CreativeDecisionPlanner:
         cursor = 0.0
         decisions: list[ShotDecision] = []
         warnings: list[PlanningWarning] = []
+
+        # Flag repeated model wording for human review; wording similarity is not
+        # proof that two shots show the same content, so never remove or reorder them.
+        description_groups: dict[str, list[tuple[str, int]]] = {}
+        for _, _, storyboard, scene, frame in scene_items:
+            if frame is None:
+                continue
+            normalized = re.sub(r"\\s+", " ", re.sub(r"[^a-z0-9]+", " ", frame.description.lower())).strip()
+            if normalized:
+                description_groups.setdefault(normalized, []).append((storyboard.filename, scene.index))
+        repeated_groups = [items for items in description_groups.values() if len(items) > 1]
+        if repeated_groups:
+            repeated_count = sum(len(items) - 1 for items in repeated_groups)
+            warnings.append(PlanningWarning(
+                code="repeated_visual_descriptions",
+                message=(
+                    f"{repeated_count} scene(s) share identical normalized visual-description "
+                    "wording. Review these shots for repetition; matching wording does not "
+                    "prove the footage is visually identical, and no shots were removed."
+                ),
+            ))
 
         # Be explicit when the available frame analysis cannot support a narrative arc.
         # Missing roles are never invented; the source-order fallback remains visible.

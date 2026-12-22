@@ -576,6 +576,7 @@ async def preview_ai_plan(
 
     creative_decisions = CreativeDecisionPlanner().plan(
         storyboard_models, intent, visual_analysis=visual_analysis,
+        audio_energy_markers=audio_energy_markers,
     )
 
     return {

@@ -55,3 +55,12 @@ def test_scene_analyzer_validates_configuration():
         SceneAnalyzer(threshold=1.5)
     with pytest.raises(ValueError):
         SceneAnalyzer(timeout_seconds=0)
+
+
+def test_scene_analyzer_ignores_non_finite_timestamp(tmp_path):
+    media = tmp_path / "clip.mp4"
+    media.write_bytes(b"x")
+    completed = CompletedProcess([], 0, "", "pts_time:1.0 pts_time:" + "9" * 400)
+    with patch("ai.scene_analyzer.subprocess.run", return_value=completed):
+        result = SceneAnalyzer().analyze(media)
+    assert [item.timestamp_seconds for item in result] == [1.0]

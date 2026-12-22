@@ -38,10 +38,10 @@ class MediaAnalysis(BaseModel):
     asset_id: UUID
     filename: str
     kind: str
-    duration_seconds: float | None = None
+    duration_seconds: float | None = Field(default=None, allow_inf_nan=False)
     width: int | None = None
     height: int | None = None
-    frame_rate: float | None = None
+    frame_rate: float | None = Field(default=None, allow_inf_nan=False)
     has_audio: bool | None = None
     observations: list[str] = Field(default_factory=list)
 

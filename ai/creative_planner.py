@@ -493,7 +493,7 @@ class CreativeDecisionPlanner:
                 duration = min(0.5, previous.duration_seconds * 0.25, current.duration_seconds * 0.25)
                 rationale = (
                     "A gentle dissolve is suggested for the slower pace. "
-                    "This is an editorial idea, not a measured visual-compatibility result."
+                    "This is an editorial idea, not a measured visual compatibility result."
                 )
             elif same_visual_group:
                 duration = 0.0

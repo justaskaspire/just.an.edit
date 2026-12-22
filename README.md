@@ -137,3 +137,15 @@ Configure secrets in the hosting dashboard, never in source control:
 - `MINIAPP_URL`: public HTTPS Mini App URL used by the bot's Web App button.
 
 Persistent data paths should point to the host's persistent storage area, not the checked-out application source directory. Confirm the actual mount path and limits in the current hosting dashboard before configuring them.
+
+
+### Zero-cost provider policy
+
+The AI provider layer now includes a curated provider catalogue and a fail-closed cost policy. The catalogue distinguishes currently documented free allowances from providers whose eligibility depends on the user's account and selected model. Only verified offers are returned by default for automatic routing.
+
+- **Cloudflare Workers AI:** documented Workers Free allocation of 10,000 Neurons/day. Requests beyond the free allowance fail on Workers Free; models that require paid billing are blocked by the policy.
+- **OpenRouter:** only `openrouter/free` or explicit `:free` model routes pass the policy.
+- **Groq and Google Gemini:** listed as conditional, not automatically routed. The account must be confirmed to remain on its unpaid Free tier and the selected model must have an active free quota.
+- **Mistral API and Hugging Face Inference Providers:** excluded from automatic routing under the strict $0 rule because the reviewed offers do not satisfy the no-paid-usage/no-pay-as-you-go requirement.
+
+This catalogue is intentionally conservative, not an exhaustive claim that every AI service has been discovered. Provider terms, model availability, region support, quotas, and privacy policies can change. Recheck official provider pages before enabling an adapter. No provider is activated by this catalogue, no API key is configured, and no media is sent externally by these changes.

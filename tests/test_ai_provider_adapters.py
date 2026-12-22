@@ -87,7 +87,7 @@ def test_gemini_requires_free_project_and_exact_approved_model():
     with pytest.raises(ValueError):
         GeminiProvider(
             api_key="key", model="gemini-3.6-flash",
-            free_tier_confirmed=True, approved_model_ids={"gemini-3.6-flash"}, allow_google_data_use=True, allow_google_data_use=True,
+            free_tier_confirmed=True, approved_model_ids={"gemini-3.6-flash"}, allow_google_data_use=True,
             paid_billing_enabled=True,
         )
     provider = GeminiProvider(

@@ -11,7 +11,8 @@ __all__ = [
     "InstructionInterpreter",
     "MediaAnalyzer",
     "ProviderRegistry",
+    "SceneAnalyzer",
+    "SceneAnalysisError",
+    "SceneBoundary",
     "TimelineGenerator",
 ]
-
-from ai.scene_analyzer import SceneAnalyzer, SceneAnalysisError, SceneBoundary

@@ -509,6 +509,6 @@ def test_ass_caption_writer_applies_real_background_boxes_and_escapes_text(tmp_p
     assert "Style: Box,DejaVu Sans" in content
     assert ",3,8,0,2,40,40,36,1" in content
     assert "Dialogue: 0,0:00:00.50,0:00:02.50,Box," in content
-    assert r"\\4c&H00563412&" in content
-    assert r"Hello \\{world\\},\\Nagain" in content
+    assert r"\4c&H00563412&" in content
+    assert r"Hello \{world\},\Nagain" in content
     assert "Dialogue: 0,0:00:02.50,0:00:04.50,Default," in content

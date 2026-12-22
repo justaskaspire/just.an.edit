@@ -1,8 +1,4 @@
-"""Create a conservative, review-only shot sequence from detected scenes.
-
-The first pass uses explicit pacing heuristics and scene boundaries. It does not
-claim to understand story meaning or automatically modify the editable timeline.
-"""
+"""Create a conservative, review-only shot sequence from detected scenes."""
 from __future__ import annotations
 
 import math
@@ -51,7 +47,6 @@ class CreativeDecisionPlan(BaseModel):
 class CreativeDecisionPlanner:
     """Build a paced shot proposal without saving, rendering, or inventing content."""
 
-    # Initial editorial defaults, not universal filmmaking rules.
     PACE_TARGET_SECONDS = {
         Pace.FAST: 2.5,
         Pace.NORMAL: 4.0,
@@ -74,25 +69,27 @@ class CreativeDecisionPlanner:
                 for frame in visual_analysis.frames
                 if frame.frame_id
             }
+
         scene_items = []
         original_order = 0
         for storyboard in storyboards:
             for scene in storyboard.scenes:
                 frame_id = f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}"
                 frame = visual_by_frame_id.get(frame_id)
-                available_scores = []
+                scores = []
                 if frame is not None:
                     if frame.story_relevance_score is not None:
-                        available_scores.append(frame.story_relevance_score)
+                        scores.append(frame.story_relevance_score)
                     if frame.visual_interest_score is not None:
-                        available_scores.append(frame.visual_interest_score)
-                score = sum(available_scores) / len(available_scores) if available_scores else None
+                        scores.append(frame.visual_interest_score)
+                score = sum(scores) / len(scores) if scores else None
                 scene_items.append((score, original_order, storyboard, scene, frame))
                 original_order += 1
-        # Model-scored scenes are ranked first; unscored scenes retain source order.
-        # Python's stable sort preserves original order for equal scores.
+
+        # Rank scored scenes first; ties and unscored scenes retain source order.
         if any(item[0] is not None for item in scene_items):
             scene_items.sort(key=lambda item: (item[0] is None, -(item[0] or 0), item[1]))
+
         remaining = intent.target_duration_seconds
         cursor = 0.0
         decisions: list[ShotDecision] = []
@@ -126,8 +123,6 @@ class CreativeDecisionPlanner:
             if not math.isfinite(selected_duration) or selected_duration <= 0:
                 continue
 
-            # Center the proposed trim around the storyboard's representative
-            # keyframe, while keeping the source range inside the detected scene.
             latest_start = scene.end_seconds - selected_duration
             proposed_start = scene.keyframe_seconds - selected_duration / 2
             source_start = min(max(proposed_start, scene.start_seconds), latest_start)
@@ -154,6 +149,9 @@ class CreativeDecisionPlanner:
             else:
                 rationale = "Kept the complete detected scene because it fits the selected pace guideline."
 
+            if score is not None:
+                rationale += f" Visual model score: {score:.2f}; subjective frame-level suggestion."
+
             decisions.append(ShotDecision(
                 asset_id=storyboard.asset_id,
                 asset_name=storyboard.filename,
@@ -163,24 +161,17 @@ class CreativeDecisionPlanner:
                 timeline_start_seconds=cursor,
                 duration_seconds=selected_duration,
                 action="trim_to_pace" if trimmed else "keep_scene",
-                rationale=(
-                    rationale + (
-                        f" Visual model score: {score:.2f}; subjective frame-level suggestion."
-                        if score is not None else ""
-                    )
-                )[:240],
+                rationale=rationale[:240],
                 visual_score=score,
-                suggested_role=(visual_frame.suggested_role if visual_frame is not None else "unspecified"),
+                suggested_role=(
+                    visual_frame.suggested_role if visual_frame is not None else "unspecified"
+                ),
             ))
             cursor += selected_duration
             if remaining is not None:
                 remaining = max(0.0, remaining - selected_duration)
-        if remaining is not None and remaining <= 1e-9:
-            break
-        if len(decisions) >= self.MAX_DECISIONS:
-            break
 
-    if not decisions:
+        if not decisions:
             warnings.append(PlanningWarning(
                 code="no_scene_decisions",
                 message="No detected storyboard scenes were available for a shot proposal.",
@@ -209,8 +200,8 @@ class CreativeDecisionPlanner:
             method_note=(
                 "This is a deterministic, review-only proposal. Pace guidelines are initial "
                 "heuristics (fast 2.5s, normal 4s, slow 6s per shot), not universal rules. "
-                "Trims are centered on representative scene keyframes; no story meaning, "
-                "motion quality, or best moment is inferred. When visual scores exist, scenes are "
+                "Trims are centered on representative scene keyframes; a still frame cannot "
+                "establish motion or full story meaning. When visual scores exist, scenes are "
                 "ranked by the mean of available frame-level relevance/interest scores; this is "
                 "a subjective model suggestion, not an objective quality measure."
             ),

@@ -45,16 +45,16 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 6 — Audio & Captions (in progress)**  
-**Overall progress: 5 of 10 phases completed; Phase 6 implementation underway**
+**Current focus: Phase 7 — AI Editing Brain (in progress)**  
+**Phase 6 — Audio & Captions remains in progress; 5 of 10 phases are fully complete.**
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
 | 1 | Foundation | Project structure, configuration, dependencies, shared data models, and application entry points. | ✅ Complete — implementation and GitHub Actions tests passed |
-| 2 | Telegram Integration | Private bot, owner authentication, media intake, and instruction handling. | ✅ Complete — deployed on Fadehost; live /start response verified |
+| 2 | Telegram Integration | Private bot, owner authentication, media intake, and instruction handling. | ✅ Complete — private Telegram bot and owner authentication implemented; deployment host must be checked against the current dashboard |
 | 3 | Project Manager | Projects, media assets, folders, autosave, recovery, duplication, and revisions. | ✅ Complete — implementation and 59 tests passed |
-| 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified on Fadehost; user confirmed single-clip and two-clip renders; CI passed |
-| 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed Mini App loads on Fadehost |
+| 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified; user confirmed single-clip and two-clip renders; CI passed |
+| 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed the Mini App loads on the tested host |
 | 6 | Audio & Captions | Original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | 🟡 In progress — audio mixing and timed caption implementation; 106 tests pass and Mini App build succeeds |
 | 7 | AI Editing Brain | Instruction interpretation, media analysis, creative planning, and structured timeline generation. | 🟡 In progress — deterministic instruction parser, metadata-only analysis, editable draft timeline generator, authenticated Mini App preview API, and `/ai` Telegram preview command; provider-backed semantic analysis is not implemented |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
@@ -97,7 +97,7 @@ The `feature/ai-editing-brain` branch is based on `feature/audio-captions`. The 
 
 The current `feature/audio-captions` branch implements per-clip audio volume, mute, and fades; source audio preservation; dedicated audio tracks; timeline placement and basic mixing; and audio metadata inspection for Telegram audio uploads. Timed captions are persisted in timeline revisions with start/end times, top/center/bottom placement, font size, text color, and optional outline/background treatment. The authenticated Mini App API supports caption create/update/delete, and the Mini App exposes add/edit/delete controls. The renderer burns captions using a generated ASS subtitle file and the FFmpeg `ass` filter; temporary caption files are removed after rendering.
 
-GitHub Actions on the current implementation passed the Mini App production build and **106 Python tests**, including real FFmpeg audio-mix and caption-render integration tests. This is CI verification, not a live Fadehost deployment test. Fadehost's FFmpeg build must still be checked for the ASS/libass filter before Phase 6 can be considered deployment-ready.
+GitHub Actions on the current implementation passed the Mini App production build and **106 Python tests**, including real FFmpeg audio-mix and caption-render integration tests. This is CI verification, not a live deployment test. The active host's FFmpeg build must still be checked for the ASS/libass filter before Phase 6 can be considered deployment-ready.
 
 ### Phase 6 scope
 
@@ -136,4 +136,4 @@ Configure secrets in the hosting dashboard, never in source control:
 - `OWNER_TELEGRAM_ID`: numeric Telegram user ID authorized to use the bot.
 - `MINIAPP_URL`: public HTTPS Mini App URL used by the bot's Web App button.
 
-Persistent data paths should point to the host's persistent storage area, not the checked-out application source directory. Confirm the actual mount path and limits in the Fadehost dashboard before configuring them.
+Persistent data paths should point to the host's persistent storage area, not the checked-out application source directory. Confirm the actual mount path and limits in the current hosting dashboard before configuring them.

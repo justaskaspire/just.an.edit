@@ -89,10 +89,10 @@ class MediaAsset(DomainModel):
     storage_key: str = Field(min_length=1, max_length=512)
     mime_type: str | None = None
     size_bytes: int = Field(ge=0)
-    duration_seconds: float | None = Field(default=None, gt=0)
+    duration_seconds: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     width: int | None = Field(default=None, gt=0)
     height: int | None = Field(default=None, gt=0)
-    frame_rate: float | None = Field(default=None, gt=0)
+    frame_rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     video_codec: str | None = None
     audio_codec: str | None = None
     has_audio: bool | None = None
@@ -102,14 +102,14 @@ class MediaAsset(DomainModel):
 class Clip(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     asset_id: UUID
-    timeline_start: float = Field(ge=0)
-    source_in: float = Field(default=0, ge=0)
-    source_out: float = Field(gt=0)
-    playback_rate: float = Field(default=1.0, gt=0, le=16)
-    audio_volume: float = Field(default=1.0, ge=0, le=2)
+    timeline_start: float = Field(ge=0, allow_inf_nan=False)
+    source_in: float = Field(default=0, ge=0, allow_inf_nan=False)
+    source_out: float = Field(gt=0, allow_inf_nan=False)
+    playback_rate: float = Field(default=1.0, gt=0, le=16, allow_inf_nan=False)
+    audio_volume: float = Field(default=1.0, ge=0, le=2, allow_inf_nan=False)
     audio_muted: bool = False
-    audio_fade_in_seconds: float = Field(default=0, ge=0, le=60)
-    audio_fade_out_seconds: float = Field(default=0, ge=0, le=60)
+    audio_fade_in_seconds: float = Field(default=0, ge=0, le=60, allow_inf_nan=False)
+    audio_fade_out_seconds: float = Field(default=0, ge=0, le=60, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def validate_source_range(self) -> "Clip":
@@ -144,14 +144,14 @@ class TimelineTransition(DomainModel):
     from_clip_id: UUID
     to_clip_id: UUID
     kind: TransitionKind = TransitionKind.DISSOLVE
-    duration_seconds: float = Field(gt=0, le=10)
+    duration_seconds: float = Field(gt=0, le=10, allow_inf_nan=False)
 
 
 class Caption(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     text: str = Field(min_length=1, max_length=500)
-    start_seconds: float = Field(ge=0)
-    end_seconds: float = Field(gt=0)
+    start_seconds: float = Field(ge=0, allow_inf_nan=False)
+    end_seconds: float = Field(gt=0, allow_inf_nan=False)
     position: CaptionPosition = CaptionPosition.BOTTOM
     font_size: int = Field(default=28, ge=12, le=72)
     text_color: str = Field(default="#FFFFFF", pattern=r"^#[0-9A-Fa-f]{6}$")
@@ -167,8 +167,8 @@ class Caption(DomainModel):
 class Timeline(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     project_id: UUID
-    frame_rate: float = Field(default=30.0, gt=0, le=240)
-    duration_seconds: float = Field(default=0, ge=0)
+    frame_rate: float = Field(default=30.0, gt=0, le=240, allow_inf_nan=False)
+    duration_seconds: float = Field(default=0, ge=0, allow_inf_nan=False)
     tracks: list[Track] = Field(default_factory=list)
     transitions: list[TimelineTransition] = Field(default_factory=list)
     captions: list[Caption] = Field(default_factory=list)
@@ -215,7 +215,7 @@ class RenderJob(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     project_id: UUID
     status: RenderStatus = RenderStatus.QUEUED
-    progress_percent: float = Field(default=0, ge=0, le=100)
+    progress_percent: float = Field(default=0, ge=0, le=100, allow_inf_nan=False)
     output_storage_key: str | None = None
     error_message: str | None = Field(default=None, max_length=2000)
     created_at: AwareDatetime = Field(default_factory=utc_now)

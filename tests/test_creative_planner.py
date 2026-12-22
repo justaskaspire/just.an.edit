@@ -595,6 +595,8 @@ def test_audio_alignment_ignores_invalid_markers_and_never_reuses_one_marker():
         EditingIntent(original_instruction="Make a montage", pace=Pace.NORMAL),
         audio_energy_markers=[
             {"timestamp_seconds": float("nan"), "strength": 0.8},
+            {"timestamp_seconds": True, "strength": 0.9},
+            {"timestamp_seconds": 4.12, "strength": True},
             {"timestamp_seconds": 4.1, "strength": 0.5},
         ],
     )

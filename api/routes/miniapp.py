@@ -389,6 +389,7 @@ async def preview_ai_plan(
     from ai.timeline_generator import TimelineGenerator
     from ai.scene_analyzer import SceneAnalyzer, SceneAnalysisError
     from ai.storyboard import StoryboardGenerator
+    from ai.keyframe_extractor import KeyframeExtractor, KeyframeExtractionError
     from core.services.media_storage import MediaStorageError
 
     runtime = _runtime(request)
@@ -414,6 +415,7 @@ async def preview_ai_plan(
     scene_warnings = []
     scene_analyzer = SceneAnalyzer(timeout_seconds=12, max_boundaries=40)
     storyboard_generator = StoryboardGenerator(max_scenes_per_asset=12)
+    keyframe_extractor = KeyframeExtractor(timeout_seconds=4, max_thumbnails=6)
     analyzed_videos = 0
     for asset in assets:
         if getattr(asset.kind, "value", asset.kind) != "video" or not asset.duration_seconds:
@@ -438,8 +440,26 @@ async def preview_ai_plan(
                 asset.duration_seconds,
                 boundaries,
             )
-            storyboards.append(storyboard.model_dump(mode="json"))
-        except (SceneAnalysisError, MediaStorageError, OSError, ValueError) as exc:
+            storyboard_data = storyboard.model_dump(mode="json")
+            keyframes = await asyncio.to_thread(
+                keyframe_extractor.extract,
+                media_path,
+                [scene.keyframe_seconds for scene in storyboard.scenes],
+            )
+            storyboard_data["keyframes"] = [
+                {
+                    "timestamp_seconds": item.timestamp_seconds,
+                    "mime_type": item.mime_type,
+                    "data_base64": item.data_base64,
+                }
+                for item in keyframes
+            ]
+            if not keyframes:
+                scene_warnings.append(
+                    f"No storyboard thumbnails could be extracted for {asset.original_filename}."
+                )
+            storyboards.append(storyboard_data)
+        except (SceneAnalysisError, KeyframeExtractionError, MediaStorageError, OSError, ValueError) as exc:
             scene_warnings.append(
                 f"Scene analysis unavailable for {asset.original_filename}: {str(exc)[:180]}"
             )

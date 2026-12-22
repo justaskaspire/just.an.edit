@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 from typing import TypeVar
 
 import httpx
@@ -65,6 +66,13 @@ class OpenRouterVisionProvider(VisionAIProvider):
             ),
         }]
         for frame in frames:
+            if (
+                not isinstance(frame.timestamp_seconds, (int, float))
+                or isinstance(frame.timestamp_seconds, bool)
+                or not math.isfinite(frame.timestamp_seconds)
+                or frame.timestamp_seconds < 0
+            ):
+                raise AIProviderError("A storyboard thumbnail has an invalid timestamp.")
             if frame.mime_type != "image/jpeg":
                 raise AIProviderError("Only JPEG storyboard thumbnails are supported.")
             try:
@@ -73,6 +81,8 @@ class OpenRouterVisionProvider(VisionAIProvider):
                 raise AIProviderError("A storyboard thumbnail is not valid base64.") from exc
             if not raw or len(raw) > 120_000:
                 raise AIProviderError("A storyboard thumbnail exceeds the size limit.")
+            if len(raw) < 4 or not raw.startswith(b"\\xff\\xd8") or not raw.endswith(b"\\xff\\xd9"):
+                raise AIProviderError("A storyboard thumbnail is not a complete JPEG image.")
             image_url = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
             content.append({
                 "type": "text",

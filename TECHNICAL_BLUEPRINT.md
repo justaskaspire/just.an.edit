@@ -380,3 +380,7 @@ The planner groups exact normalized visual-description strings from matched stor
 ### Advisory shot-diversity signal
 
 Each proposed shot may carry a `diversity_score` relative to the previous proposed shot. The planner compares only descriptor categories present in both analyzed frames: normalized visible-subject sets, activity, setting, and composition. The score is the proportion of comparable categories that differ (0 means all comparable labels match; 1 means all differ). It is omitted when there are no comparable categories, and the first shot is unscored. This is a descriptive model-output comparison, not a visual-quality metric or a guarantee that footage looks different. It never changes sequence order or removes footage. The Mini App presents it as “descriptor diversity” and keeps the feature preview-only.
+
+### Role-aware shot pacing
+
+The review-only creative planner applies modest duration multipliers only when optional visual analysis supplies a suggested role: opening and ending 1.15×, transition 0.85×, development/unspecified 1.0× of the selected fast/normal/slow baseline. The selected range is still bounded by source-scene duration and remaining requested target duration. If a role is unavailable, the baseline duration is unchanged. This is a transparent heuristic, not motion-aware timing, verified narrative importance, or a timeline mutation. The shot rationale reports the adjusted role guideline.

@@ -509,3 +509,44 @@ def test_diversity_score_is_zero_when_adjacent_frames_share_all_available_labels
     )
 
     assert plan.decisions[1].diversity_score == 0.0
+
+
+def test_role_aware_pacing_varies_shot_lengths_within_requested_pace():
+    storyboard = make_storyboard(duration=12, boundaries=(4, 8))
+    scenes = storyboard.scenes
+    roles = ["opening", "transition", "ending"]
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}",
+                timestamp_seconds=scene.keyframe_seconds,
+                description=f"Frame with {role} role",
+                confidence=0.9,
+                suggested_role=role,
+            )
+            for scene, role in zip(scenes, roles)
+        ],
+        overall_summary="Three tentative editorial roles.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+        visual_analysis=visual,
+    )
+
+    assert [item.suggested_role for item in plan.decisions] == roles
+    assert [item.duration_seconds for item in plan.decisions] == [2.875, 2.125, 2.875]
+    assert all(item.duration_seconds <= 2.875 for item in plan.decisions)
+    assert "not motion-aware timing" in plan.method_note
+    assert all("role guideline" in item.rationale for item in plan.decisions)
+
+
+def test_role_aware_pacing_does_not_change_base_timing_without_visual_roles():
+    storyboard = make_storyboard(duration=12, boundaries=(4, 8))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+    )
+
+    assert [item.duration_seconds for item in plan.decisions] == [2.5, 2.5, 2.5]

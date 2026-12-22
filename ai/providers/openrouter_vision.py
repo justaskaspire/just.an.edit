@@ -55,6 +55,21 @@ class OpenRouterVisionProvider(VisionAIProvider):
             raise AIProviderError("No storyboard frames were supplied.")
         if len(frames) > 6:
             raise AIProviderError("At most six storyboard frames may be analyzed per request.")
+        # Frame IDs are either present for every submitted thumbnail or absent
+        # for every thumbnail (legacy timestamp-only matching). Mixed identity
+        # modes are ambiguous, so reject them before any image is transmitted.
+        frame_id_presence = [bool(frame.frame_id) for frame in frames]
+        if any(frame_id_presence) and not all(frame_id_presence):
+            raise AIProviderError(
+                "Storyboard frame IDs must be supplied for every frame or none."
+            )
+        if all(frame_id_presence):
+            frame_ids = [frame.frame_id for frame in frames]
+            if any(not isinstance(frame_id, str) for frame_id in frame_ids):
+                raise AIProviderError("Storyboard frame IDs must be strings.")
+            if len(set(frame_ids)) != len(frame_ids):
+                raise AIProviderError("Submitted storyboard frame IDs must be unique.")
+
         content: list[dict[str, object]] = [{
             "type": "text",
             "text": (

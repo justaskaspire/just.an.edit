@@ -273,7 +273,7 @@ def test_transition_advice_is_conservative_for_normal_pace():
     assert suggestion.kind == "cut"
     assert suggestion.duration_seconds == 0
     assert suggestion.requires_overlap is False
-    assert "compatibility is unknown" in suggestion.rationale
+    assert "visual compatibility between these shots is unknown" in suggestion.rationale
 
 
 def test_slow_pace_suggests_preview_only_dissolve_when_no_shared_visual_group():

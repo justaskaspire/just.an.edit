@@ -128,6 +128,42 @@ class CreativeDecisionPlanner:
         decisions: list[ShotDecision] = []
         warnings: list[PlanningWarning] = []
 
+        # Be explicit when the available frame analysis cannot support a narrative arc.
+        # Missing roles are never invented; the source-order fallback remains visible.
+        if visual_analysis is not None and scene_items:
+            matched_frames = [item[4] for item in scene_items if item[4] is not None]
+            if len(matched_frames) < len(scene_items):
+                warnings.append(PlanningWarning(
+                    code="partial_visual_coverage",
+                    message=(
+                        f"Visual role analysis matched {len(matched_frames)} of "
+                        f"{len(scene_items)} detected scenes; unmatched scenes retain "
+                        "their source-order position after role-ranked scenes."
+                    ),
+                ))
+            assigned_roles = {
+                frame.suggested_role for frame in matched_frames
+                if frame.suggested_role != "unspecified"
+            }
+            if len(assigned_roles) < 2:
+                warnings.append(PlanningWarning(
+                    code="limited_role_evidence",
+                    message=(
+                        "Fewer than two distinct narrative roles were suggested. "
+                        "The proposed sequence should not be treated as a verified story arc."
+                    ),
+                ))
+            if "opening" not in assigned_roles:
+                warnings.append(PlanningWarning(
+                    code="opening_role_unavailable",
+                    message="No scene was confidently suggested as an opening; no opening shot was invented.",
+                ))
+            if "ending" not in assigned_roles:
+                warnings.append(PlanningWarning(
+                    code="ending_role_unavailable",
+                    message="No scene was confidently suggested as an ending; no ending shot was invented.",
+                ))
+
         for score, _, storyboard, scene, visual_frame in scene_items:
             if len(decisions) >= self.MAX_DECISIONS:
                 warnings.append(PlanningWarning(

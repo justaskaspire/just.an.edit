@@ -136,7 +136,7 @@ class CreativeDecisionPlanner:
         for _, _, storyboard, scene, frame in scene_items:
             if frame is None:
                 continue
-            normalized = re.sub(r"\\s+", " ", re.sub(r"[^a-z0-9]+", " ", frame.description.lower())).strip()
+            normalized = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", frame.description.lower())).strip()
             if normalized:
                 description_groups.setdefault(normalized, []).append((storyboard.filename, scene.index))
         repeated_groups = [items for items in description_groups.values() if len(items) > 1]
@@ -192,7 +192,7 @@ class CreativeDecisionPlanner:
         def descriptor_value(value):
             if value is None:
                 return None
-            normalized = re.sub(r"\\s+", " ", re.sub(r"[^a-z0-9]+", " ", value.lower())).strip()
+            normalized = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", value.lower())).strip()
             return normalized or None
 
         def diversity_between(previous, current):

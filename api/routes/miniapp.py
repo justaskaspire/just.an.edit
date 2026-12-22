@@ -521,15 +521,9 @@ async def preview_ai_plan(
                 replace(item, frame_id=f"{asset.id}:{item.timestamp_seconds:.3f}")
                 for item in keyframes
             ]
-            storyboard_data["keyframes"] = [
-                {
-                    "frame_id": item.frame_id,
-                    "timestamp_seconds": item.timestamp_seconds,
-                    "mime_type": item.mime_type,
-                    "data_base64": item.data_base64,
-                }
-                for item in keyframes
-            ]
+            # Keep encoded thumbnails server-side for the optional vision request.
+            # They are not used by the Mini App preview, so do not return media bytes
+            # in the API response.
             vision_frame_groups.append(keyframes)
             if not keyframes:
                 scene_warnings.append(

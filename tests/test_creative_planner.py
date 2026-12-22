@@ -1094,3 +1094,50 @@ def test_overlapping_visible_subject_labels_do_not_trigger_subject_variance_warn
         item.code == "continuity_subject_variance"
         for item in plan.warnings
     )
+
+
+def test_same_continuity_label_in_different_assets_is_never_compared():
+    first_asset = make_storyboard(duration=6)
+    second_asset = make_storyboard(duration=6)
+    first_scene = first_asset.scenes[0]
+    second_scene = second_asset.scenes[0]
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{first_asset.asset_id}:{first_scene.keyframe_seconds:.3f}",
+                timestamp_seconds=first_scene.keyframe_seconds,
+                description="Person beside a car",
+                confidence=0.9,
+                visible_subjects=["person", "car"],
+                activity="standing",
+                setting="parking lot",
+                continuity_group="same-label",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{second_asset.asset_id}:{second_scene.keyframe_seconds:.3f}",
+                timestamp_seconds=second_scene.keyframe_seconds,
+                description="Dog beside a bicycle",
+                confidence=0.9,
+                visible_subjects=["dog", "bicycle"],
+                activity="running",
+                setting="park",
+                continuity_group="same-label",
+            ),
+        ],
+        overall_summary="Two different assets happen to reuse a group label.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [first_asset, second_asset],
+        EditingIntent(original_instruction="Create a sequence"),
+        visual_analysis=visual,
+    )
+
+    assert not any(
+        item.code in {
+            "continuity_subject_variance",
+            "continuity_observation_variance",
+        }
+        for item in plan.warnings
+    )
+    assert len(plan.decisions) == 2

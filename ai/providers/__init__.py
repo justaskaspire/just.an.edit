@@ -11,6 +11,7 @@ from ai.providers.cloudflare_workers_ai import CloudflareWorkersAIProvider
 from ai.providers.groq import GroqProvider
 from ai.providers.gemini import GeminiProvider
 from ai.providers.openrouter_text import OpenRouterTextProvider
+from ai.providers.factory import build_text_provider_router
 
 __all__ = [
     "AIProvider",
@@ -22,6 +23,7 @@ __all__ = [
     "GroqProvider",
     "GeminiProvider",
     "OpenRouterTextProvider",
+    "build_text_provider_router",
     "Capability",
     "FreeAccessStatus",
     "ProviderOffer",

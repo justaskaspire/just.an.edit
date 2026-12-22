@@ -334,7 +334,7 @@ def test_provider_rejects_duplicate_submitted_frame_ids_before_transmitting_imag
 @pytest.mark.parametrize("timestamps", [[1.0, 1.0], [1.0, 1.1], [1.0, 1.099]])
 def test_provider_rejects_ambiguous_timestamp_only_frames_before_upload(monkeypatch, timestamps):
     provider = OpenRouterVisionProvider("secret")
-    image_data = base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode()
+    image_data = base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode()
     frames = [
         KeyframeThumbnail(timestamp, "image/jpeg", image_data)
         for timestamp in timestamps
@@ -364,7 +364,7 @@ def test_provider_rejects_ambiguous_timestamp_only_frames_before_upload(monkeypa
 
 def test_provider_rejects_blank_frame_ids_before_upload(monkeypatch):
     provider = OpenRouterVisionProvider("secret")
-    image_data = base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode()
+    image_data = base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode()
     frames = [
         KeyframeThumbnail(1.0, "image/jpeg", image_data, "   "),
         KeyframeThumbnail(2.0, "image/jpeg", image_data, "video-b:2.000"),
@@ -416,8 +416,8 @@ def test_provider_accepts_unique_timestamp_only_frames(monkeypatch):
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
     frames = [
-        KeyframeThumbnail(1.0, "image/jpeg", base64.b64encode(b"\\xff\\xd8a\\xff\\xd9").decode()),
-        KeyframeThumbnail(2.0, "image/jpeg", base64.b64encode(b"\\xff\\xd8b\\xff\\xd9").decode()),
+        KeyframeThumbnail(1.0, "image/jpeg", base64.b64encode(b"\xff\xd8a\xff\xd9").decode()),
+        KeyframeThumbnail(2.0, "image/jpeg", base64.b64encode(b"\xff\xd8b\xff\xd9").decode()),
     ]
     result = asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
         instruction="Describe these frames",

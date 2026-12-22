@@ -1,5 +1,5 @@
 """Validated visual observations returned by an optional vision model."""
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Literal\n\nfrom pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class VisualFrameAnalysis(BaseModel):
@@ -16,6 +16,9 @@ class VisualFrameAnalysis(BaseModel):
     mood: str | None = Field(default=None, max_length=80)
     composition: str | None = Field(default=None, max_length=160)
     confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
+    story_relevance_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    visual_interest_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    suggested_role: Literal["opening", "development", "transition", "ending", "unspecified"] = "unspecified"
     uncertainty_notes: list[str] = Field(default_factory=list, max_length=8)
 
 

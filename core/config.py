@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     groq_paid_billing_enabled: bool = False
     # Optional Gemini credentials; Free-tier data-use consent is explicit.
     gemini_api_key: str | None = None
-    gemini_text_model: str = "gemini-3.6-flash"
+    gemini_text_model: str = "gemini-3.8-flash"
     gemini_free_tier_confirmed: bool = False
     gemini_paid_billing_enabled: bool = False
     gemini_allow_google_data_use: bool = False

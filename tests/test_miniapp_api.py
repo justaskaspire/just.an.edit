@@ -518,6 +518,14 @@ def test_ai_text_provider_is_not_called_without_explicit_opt_in(tmp_path, monkey
         project = client.post(
             "/api/miniapp/projects", json={"title": "No text AI consent"}, headers=headers
         ).json()
+        project_id = __import__("uuid").UUID(project["id"])
+        client.app.state.runtime.database.save_media_asset(MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.IMAGE,
+            original_filename="still.jpg",
+            storage_key=f"projects/{project_id}/media/still.jpg",
+            size_bytes=10,
+        ))
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",
             json={"instruction": "Make a cinematic montage"},

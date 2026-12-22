@@ -658,6 +658,8 @@ def test_ai_providers_are_not_called_without_explicit_opt_in(tmp_path, monkeypat
             headers=headers,
         )
     assert response.status_code == 200
+    assert response.json()["ai_planning_requested"] is False
+    assert response.json()["ai_provider_used"] is None
     assert response.json()["visual_analysis_requested"] is False
     assert response.json()["visual_analysis"] is None
     assert response.json()["creative_decisions"]["decisions"] == []

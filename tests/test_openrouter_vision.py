@@ -171,6 +171,7 @@ def test_visual_analysis_model_rejects_non_finite_values_and_unbounded_text():
     with pytest.raises(ValidationError):
         StoryboardVisualAnalysis(
             frames=[{
+                "frame_id": "frame-a",
                 "timestamp_seconds": float("nan"),
                 "description": "A scene",
                 "confidence": 0.5,
@@ -180,6 +181,7 @@ def test_visual_analysis_model_rejects_non_finite_values_and_unbounded_text():
     with pytest.raises(ValidationError):
         StoryboardVisualAnalysis(
             frames=[{
+                "frame_id": "frame-a",
                 "timestamp_seconds": 1.0,
                 "description": "A scene",
                 "visible_subjects": ["x" * 121],
@@ -230,3 +232,40 @@ def test_provider_rejects_more_results_than_submitted_frames(monkeypatch):
             frames=[frame],
             response_model=StoryboardVisualAnalysis,
         ))
+
+
+
+def test_provider_matches_frames_by_id_when_video_timestamps_collide(monkeypatch):
+    from ai.visual_models import StoryboardVisualAnalysis
+
+    submitted = [
+        KeyframeThumbnail(1.5, "image/jpeg", base64.b64encode(b"\xff\xd8a\xff\xd9").decode(), "video-a:1.500"),
+        KeyframeThumbnail(1.5, "image/jpeg", base64.b64encode(b"\xff\xd8b\xff\xd9").decode(), "video-b:1.500"),
+    ]
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps({
+                "frames": [
+                    {"frame_id": "video-b:1.500", "timestamp_seconds": 1.5, "description": "Second video", "confidence": 0.8},
+                    {"frame_id": "video-a:1.500", "timestamp_seconds": 1.5, "description": "First video", "confidence": 0.9},
+                ],
+                "overall_summary": "Two distinct source videos.",
+            })}}]}
+
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, endpoint, **kwargs): return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    result = asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
+        instruction="Compare these clips",
+        frames=submitted,
+        response_model=StoryboardVisualAnalysis,
+    ))
+    assert [item.frame_id for item in result.frames] == ["video-b:1.500", "video-a:1.500"]

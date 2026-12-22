@@ -79,3 +79,69 @@ def test_rejects_too_many_frames_and_bad_image_data():
             frames=[KeyframeThumbnail(0, "image/jpeg", "not base64!")],
             response_model=VisionResult,
         ))
+
+
+def test_provider_rejects_visual_analysis_for_unsubmitted_frame_timestamp(monkeypatch):
+    from ai.visual_models import StoryboardVisualAnalysis
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps({
+                "frames": [{
+                    "timestamp_seconds": 99.0,
+                    "description": "A scene",
+                    "confidence": 0.8,
+                }],
+                "overall_summary": "A scene.",
+                "editing_opportunities": [],
+            })}}]}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, endpoint, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"jpeg").decode())
+    with pytest.raises(AIProviderError, match="unrequested frame timestamp"):
+        asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
+            instruction="Describe this",
+            frames=[frame],
+            response_model=StoryboardVisualAnalysis,
+        ))
+
+
+def test_visual_analysis_model_rejects_non_finite_values_and_unbounded_text():
+    from pydantic import ValidationError
+    from ai.visual_models import StoryboardVisualAnalysis
+
+    with pytest.raises(ValidationError):
+        StoryboardVisualAnalysis(
+            frames=[{
+                "timestamp_seconds": float("nan"),
+                "description": "A scene",
+                "confidence": 0.5,
+            }],
+            overall_summary="A scene.",
+        )
+    with pytest.raises(ValidationError):
+        StoryboardVisualAnalysis(
+            frames=[{
+                "timestamp_seconds": 1.0,
+                "description": "A scene",
+                "visible_subjects": ["x" * 121],
+                "confidence": 0.5,
+            }],
+            overall_summary="A scene.",
+        )

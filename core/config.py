@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Optional; only used when a request explicitly opts into external visual analysis.
     openrouter_api_key: str | None = None
     openrouter_vision_model: str = "openrouter/free"
+    # Optional Cloudflare Workers AI credentials; adapter is not auto-enabled.
+    cloudflare_account_id: str | None = None
+    cloudflare_api_token: str | None = None
+    cloudflare_text_model: str = "@cf/zai-org/glm-4.7-flash"
 
 
 @lru_cache(maxsize=1)

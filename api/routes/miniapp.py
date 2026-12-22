@@ -504,7 +504,11 @@ async def preview_ai_plan(
     visual_analysis_warnings = []
     if payload.analyze_visuals:
         api_key = runtime.settings.openrouter_api_key
-        if not api_key:
+        if runtime.settings.openrouter_paid_billing_enabled:
+            visual_analysis_warnings.append(
+                "Visual AI was not started because OpenRouter paid billing is marked enabled. No frames were sent."
+            )
+        elif not api_key:
             visual_analysis_warnings.append(
                 "Visual AI was requested, but OPENROUTER_API_KEY is not configured. No frames were sent."
             )

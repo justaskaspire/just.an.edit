@@ -35,6 +35,7 @@ type AIPlanPreview = {
       action: string;
       rationale: string;
       visual_score: number | null;
+      diversity_score: number | null;
       suggested_role: "opening" | "development" | "transition" | "ending" | "unspecified";
       continuity_group: string | null;
     }>;
@@ -440,7 +441,7 @@ export default function App() {
                   <b>Shot proposal · {aiPreview.creative_decisions.pace} pace</b>
                   <p>Estimated sequence: {aiPreview.creative_decisions.estimated_duration_seconds.toFixed(1)}s</p>
                   {aiPreview.creative_decisions.decisions.map((decision, index) => <small key={index}>
-                    {decision.asset_name} · Scene {decision.scene_index} · {decision.action.replace(/_/g, " ")} · {decision.suggested_role} · {decision.continuity_group ? `visual group ${decision.continuity_group}` : "no continuity match"} · {decision.visual_score === null ? "unscored" : `visual score ${(decision.visual_score * 100).toFixed(0)}%`} · source {decision.source_in_seconds.toFixed(1)}–{decision.source_out_seconds.toFixed(1)}s · timeline {decision.timeline_start_seconds.toFixed(1)}s · {decision.duration_seconds.toFixed(1)}s
+                    {decision.asset_name} · Scene {decision.scene_index} · {decision.action.replace(/_/g, " ")} · {decision.suggested_role} · {decision.continuity_group ? `visual group ${decision.continuity_group}` : "no continuity match"} · {decision.visual_score === null ? "unscored" : `visual score ${(decision.visual_score * 100).toFixed(0)}%`} · {decision.diversity_score === null ? "diversity unscored" : `descriptor diversity ${(decision.diversity_score * 100).toFixed(0)}%`} · source {decision.source_in_seconds.toFixed(1)}–{decision.source_out_seconds.toFixed(1)}s · timeline {decision.timeline_start_seconds.toFixed(1)}s · {decision.duration_seconds.toFixed(1)}s
                     <br />{decision.rationale}
                   </small>)}
                   {aiPreview.creative_decisions.transition_suggestions?.length > 0 && <div className="subpanel">

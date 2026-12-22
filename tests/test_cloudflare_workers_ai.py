@@ -96,7 +96,7 @@ def test_cloudflare_error_mapping(monkeypatch, status, code, expected):
             return FakeResponse()
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    provider = CloudflareWorkersAIProvider(account_id="account", api_token="secret")
+    provider = CloudflareWorkersAIProvider(account_id="account", api_token="secret", free_plan_confirmed=True)
     with pytest.raises(expected):
         asyncio.run(provider.generate_structured(
             task="plan",

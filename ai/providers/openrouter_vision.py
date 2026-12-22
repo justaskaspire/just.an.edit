@@ -128,7 +128,7 @@ class OpenRouterVisionProvider(VisionAIProvider):
                     if (
                         not isinstance(timestamp, (int, float))
                         or isinstance(timestamp, bool)
-                        or not timestamp == timestamp
+                        or not math.isfinite(timestamp)
                     ):
                         raise AIProviderError(
                             "Vision provider returned an invalid frame timestamp."

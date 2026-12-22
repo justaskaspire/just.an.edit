@@ -1017,3 +1017,80 @@ def test_varying_observations_in_tentative_continuity_group_are_flagged():
     assert len(plan.decisions) == 2
     # The warning is informational: it does not delete or reorder scenes.
     assert [item.scene_index for item in plan.decisions] == [first.index, second.index]
+
+
+def test_different_visible_subject_labels_within_continuity_group_are_flagged():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="A person beside a car",
+                confidence=0.9,
+                visible_subjects=["person", "car"],
+                continuity_group="sequence-subjects",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="A dog near a bicycle",
+                confidence=0.9,
+                visible_subjects=["dog", "bicycle"],
+                continuity_group="sequence-subjects",
+            ),
+        ],
+        overall_summary="Visible-subject labels differ across two frames.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Keep the sequence coherent"),
+        visual_analysis=visual,
+    )
+
+    warning = next(
+        item for item in plan.warnings
+        if item.code == "continuity_subject_variance"
+    )
+    assert "not proof of an identity change" in warning.message
+    assert len(plan.decisions) == 2
+    assert [item.scene_index for item in plan.decisions] == [first.index, second.index]
+
+
+def test_overlapping_visible_subject_labels_do_not_trigger_subject_variance_warning():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="Person standing",
+                confidence=0.9,
+                visible_subjects=["Person", "red car"],
+                continuity_group="sequence-shared",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Person walking",
+                confidence=0.9,
+                visible_subjects=[" person ", "street"],
+                continuity_group="sequence-shared",
+            ),
+        ],
+        overall_summary="The subject label overlaps after normalization.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Keep the sequence coherent"),
+        visual_analysis=visual,
+    )
+
+    assert not any(
+        item.code == "continuity_subject_variance"
+        for item in plan.warnings
+    )

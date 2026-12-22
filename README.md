@@ -188,3 +188,8 @@ The Mini App now includes an explicit AI text-planning consent checkbox. The use
 ### Review-only transition suggestions
 
 The AI editing preview now proposes a conservative transition between each adjacent shot. Normal/fast pacing defaults to a direct cut; slow pacing may suggest a short dissolve unless adjacent frames share the same tentative visual-continuity label. These are editorial suggestions only: they do not create timeline transitions, change clip positions, save, or render. A suggested dissolve requires overlapping clips; the current timeline renderer supports dissolve only, and the generated shot sequence is not automatically overlapped. Visual labels are model suggestions, not proof of identity or continuity. Tests cover the default cut, slow-pace dissolve advice, and same-group cut preference.
+
+
+### Visual sequence evidence warnings
+
+The review-only shot planner now reports incomplete visual narrative evidence instead of silently implying a complete story arc. It warns when frame analysis covers only part of the detected scenes, when fewer than two distinct narrative roles are suggested, and when no opening or ending role is available. Missing roles are never fabricated; the planner retains its documented fallback ordering and displays the warnings in the existing preview. These warnings do not prove that the suggested roles are correct, and the proposal remains unsaved and unrendered.

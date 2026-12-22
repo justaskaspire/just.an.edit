@@ -455,7 +455,7 @@ class CreativeDecisionPlanner:
                 "Deterministic, review-only proposal. Pace values (fast 2.5s, normal 4s, "
                 "slow 6s) are heuristics. A still frame cannot establish motion or no story meaning. "
                 "Visual role and frame scores are subjective suggestions, not verified continuity "
-                "or quality scores. Diversity labels compare descriptors only. Role-based "
+                "or verified continuity; diversity labels are not quality scores. Role-based "
                 "timing is not motion-aware timing. Audio alignment uses nearby energy transients, "
                 "not confirmed beats, and assumes soundtrack start at timeline zero; suggestions "
                 "never move cuts or change the requested overall pace."

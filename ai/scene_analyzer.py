@@ -5,6 +5,7 @@ activities, story meaning, or other semantic content.
 """
 from __future__ import annotations
 
+import math
 import re
 import subprocess
 from dataclasses import dataclass
@@ -83,7 +84,7 @@ class SceneAnalyzer:
         boundaries: list[SceneBoundary] = []
         for match in _PTS_TIME.finditer(result.stderr or ""):
             timestamp = float(match.group(1))
-            if timestamp <= 0:
+            if not math.isfinite(timestamp) or timestamp <= 0:
                 continue
             if boundaries and timestamp <= boundaries[-1].timestamp_seconds:
                 continue

@@ -1099,7 +1099,7 @@ def test_overlapping_visible_subject_labels_do_not_trigger_subject_variance_warn
 def test_same_continuity_label_in_different_assets_is_never_compared():
     # One scene per asset isolates the cross-asset label-scope behavior.
     first_asset = make_storyboard(duration=6, boundaries=())
-    second_asset = make_storyboard(duration=6)
+    second_asset = make_storyboard(duration=6, boundaries=())
     first_scene = first_asset.scenes[0]
     second_scene = second_asset.scenes[0]
     visual = StoryboardVisualAnalysis(

@@ -39,7 +39,7 @@ class CreativeDecisionPlan(BaseModel):
     estimated_duration_seconds: float = Field(ge=0, allow_inf_nan=False)
     decisions: list[ShotDecision] = Field(max_length=24)
     warnings: list[PlanningWarning] = Field(default_factory=list)
-    method_note: str = Field(min_length=1, max_length=500)
+    method_note: str = Field(min_length=1, max_length=800)
     visual_context: str | None = Field(default=None, max_length=600)
     visual_opportunities: list[str] = Field(default_factory=list, max_length=8)
 

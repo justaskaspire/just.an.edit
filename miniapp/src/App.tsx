@@ -16,7 +16,30 @@ type TimelineTransition = { id: string; track_id: string; from_clip_id: string; 
 type Caption = { id: string; text: string; start_seconds: number; end_seconds: number; position: "top" | "center" | "bottom"; font_size: number; text_color: string; background_color: string | null };
 type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[]; transitions: TimelineTransition[]; captions: Caption[] };
 type Workspace = { timeline: Timeline; media: Asset[] };
-type AIPlanPreview = { plan: { intent: Record<string, unknown>; warnings?: string[] }; ai_provider_used: string | null; ai_planning_warnings: string[]; visual_analysis: { overall_summary?: string; editing_opportunities?: string[] } | null; visual_analysis_warnings: string[]; saved: boolean; render_started: boolean };
+type AIPlanPreview = {
+  plan: { intent: Record<string, unknown>; warnings?: string[] };
+  ai_provider_used: string | null;
+  ai_planning_warnings: string[];
+  visual_analysis: { overall_summary?: string; editing_opportunities?: string[] } | null;
+  visual_analysis_warnings: string[];
+  creative_decisions?: {
+    pace: string;
+    estimated_duration_seconds: number;
+    decisions: Array<{
+      scene_index: number;
+      source_in_seconds: number;
+      source_out_seconds: number;
+      timeline_start_seconds: number;
+      duration_seconds: number;
+      action: string;
+      rationale: string;
+    }>;
+    warnings: Array<{ code: string; message: string }>;
+    method_note: string;
+  };
+  saved: boolean;
+  render_started: boolean;
+};
 
 const api = async (path: string, init: RequestInit = {}) => {
   const initData = window.Telegram?.WebApp?.initData ?? "";
@@ -398,6 +421,16 @@ export default function App() {
                 <pre>{JSON.stringify(aiPreview.plan.intent, null, 2)}</pre>
                 {(aiPreview.ai_planning_warnings ?? []).map((warning, index) => <small className="muted" key={`text-${index}`}>{warning}</small>)}
                 {aiPreview.visual_analysis && <div className="visual-preview"><b>Visual analysis</b><p>{aiPreview.visual_analysis.overall_summary || "Visual observations returned."}</p>{(aiPreview.visual_analysis.editing_opportunities ?? []).map((item, index) => <small key={index}>{item}</small>)}</div>}
+                {aiPreview.creative_decisions && <div className="visual-preview">
+                  <b>Shot proposal · {aiPreview.creative_decisions.pace} pace</b>
+                  <p>Estimated sequence: {aiPreview.creative_decisions.estimated_duration_seconds.toFixed(1)}s</p>
+                  {aiPreview.creative_decisions.decisions.map((decision, index) => <small key={index}>
+                    Scene {decision.scene_index} · {decision.action.replaceAll("_", " ")} · source {decision.source_in_seconds.toFixed(1)}–{decision.source_out_seconds.toFixed(1)}s · timeline {decision.timeline_start_seconds.toFixed(1)}s · {decision.duration_seconds.toFixed(1)}s
+                    <br />{decision.rationale}
+                  </small>)}
+                  <small>{aiPreview.creative_decisions.method_note}</small>
+                  {aiPreview.creative_decisions.warnings.map((warning, index) => <small className="muted" key={index}>{warning.message}</small>)}
+                </div>}
                 {(aiPreview.visual_analysis_warnings ?? []).map((warning, index) => <small className="muted" key={`visual-${index}`}>{warning}</small>)}
                 <small>Preview only · Not saved · No render started</small>
               </div>

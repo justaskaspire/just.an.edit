@@ -17,6 +17,8 @@ class KeyframeThumbnail:
     timestamp_seconds: float
     mime_type: str
     data_base64: str
+    # Stable per-storyboard identifier; assigned by the project preview layer.
+    frame_id: str = ""
 
 
 class KeyframeExtractor:

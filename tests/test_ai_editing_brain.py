@@ -5,7 +5,7 @@ import pytest
 from ai.instruction_interpreter import InstructionInterpreter
 from ai.media_analyzer import MediaAnalyzer
 from ai.timeline_generator import TimelineGenerator
-from ai.models import Pace
+from ai.models import MediaAnalysis, Pace
 from core.models import MediaAsset, MediaKind, TrackKind
 
 
@@ -184,3 +184,18 @@ def test_timeline_generator_rejects_invalid_timeline_frame_rate(bad_frame_rate):
     intent = InstructionInterpreter().interpret("Make a video")
     with pytest.raises(ValueError, match="Timeline frame rate"):
         TimelineGenerator().generate(project_id, [video], intent, frame_rate=bad_frame_rate)
+
+
+def test_media_analysis_model_rejects_non_finite_numeric_values():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        MediaAnalysis(
+            asset_id=uuid4(), filename="clip.mp4", kind="video",
+            duration_seconds=float("nan"),
+        )
+    with pytest.raises(ValidationError):
+        MediaAnalysis(
+            asset_id=uuid4(), filename="clip.mp4", kind="video",
+            frame_rate=float("inf"),
+        )

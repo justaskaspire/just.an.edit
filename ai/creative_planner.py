@@ -663,7 +663,7 @@ class CreativeDecisionPlanner:
                     "to be timeline zero. Review manually; this is not a confirmed beat."
                 ),
             ))
-        if audio_energy_markers and len(decisions) > 1 and not audio_cut_suggestions:
+        if audio_markers and len(decisions) > 1 and not audio_cut_suggestions:
             warnings.append(PlanningWarning(
                 code="audio_alignment_evidence_weak",
                 message=(

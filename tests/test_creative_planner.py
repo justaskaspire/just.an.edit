@@ -33,6 +33,26 @@ def test_non_collection_audio_evidence_is_ignored_safely():
     assert "all audio markers were ignored" in warning.message
 
 
+def test_audio_evidence_with_ambiguous_truth_value_is_ignored_safely():
+    class AmbiguousTruthValue:
+        def __bool__(self):
+            raise ValueError("truth value is ambiguous")
+
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a music-synced montage"),
+        audio_energy_markers=AmbiguousTruthValue(),
+    )
+
+    assert plan.decisions
+    assert plan.audio_cut_suggestions == []
+    assert any(
+        warning.code == "invalid_audio_evidence_collection"
+        for warning in plan.warnings
+    )
+
+
 def test_fast_pace_trims_long_scenes_around_representative_keyframes():
     storyboard = make_storyboard()
     plan = CreativeDecisionPlanner().plan(

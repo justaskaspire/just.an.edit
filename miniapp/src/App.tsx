@@ -34,6 +34,8 @@ type AIPlanPreview = {
       duration_seconds: number;
       action: string;
       rationale: string;
+      visual_score: number | null;
+      suggested_role: "opening" | "development" | "transition" | "ending" | "unspecified";
     }>;
     warnings: Array<{ code: string; message: string }>;
     method_note: string;

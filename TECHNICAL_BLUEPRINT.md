@@ -376,3 +376,7 @@ Before composing a role-aware sequence, CreativeDecisionPlanner now checks the c
 ### Repetition-review signal
 
 The planner groups exact normalized visual-description strings from matched storyboard frames and warns when multiple scenes share the same wording. This is intentionally a weak, explainable signal: language-model wording equality is not a visual duplicate detector. It never removes, trims, or reorders shots. The warning is preview-only and is rendered by the existing planning-warning UI.
+
+### Advisory shot-diversity signal
+
+Each proposed shot may carry a `diversity_score` relative to the previous proposed shot. The planner compares only descriptor categories present in both analyzed frames: normalized visible-subject sets, activity, setting, and composition. The score is the proportion of comparable categories that differ (0 means all comparable labels match; 1 means all differ). It is omitted when there are no comparable categories, and the first shot is unscored. This is a descriptive model-output comparison, not a visual-quality metric or a guarantee that footage looks different. It never changes sequence order or removes footage. The Mini App presents it as “descriptor diversity” and keeps the feature preview-only.

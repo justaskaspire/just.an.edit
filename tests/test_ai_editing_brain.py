@@ -100,3 +100,24 @@ def test_timeline_generator_uses_music_only_when_requested():
     audio_tracks = [t for t in plan.timeline.tracks if t.kind == TrackKind.AUDIO]
     assert len(audio_tracks) == 1
     assert audio_tracks[0].clips[0].timeline_duration == pytest.approx(5)
+
+
+def test_editing_intent_rejects_non_finite_or_unbounded_fields():
+    from pydantic import ValidationError
+    from ai.models import EditingIntent
+
+    with pytest.raises(ValidationError):
+        EditingIntent(
+            original_instruction="Make a video",
+            target_duration_seconds=float("nan"),
+        )
+    with pytest.raises(ValidationError):
+        EditingIntent(
+            original_instruction="Make a video",
+            transition="x" * 41,
+        )
+    with pytest.raises(ValidationError):
+        EditingIntent(
+            original_instruction="Make a video",
+            constraints=["constraint"] * 21,
+        )

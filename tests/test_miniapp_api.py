@@ -591,6 +591,14 @@ def test_ai_visual_analysis_is_off_by_default_and_never_instantiates_provider(tm
         project = client.post(
             "/api/miniapp/projects", json={"title": "Private visual preview"}, headers=headers
         ).json()
+        project_id = __import__("uuid").UUID(project["id"])
+        client.app.state.runtime.database.save_media_asset(MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.IMAGE,
+            original_filename="still.jpg",
+            storage_key=f"projects/{project_id}/media/still.jpg",
+            size_bytes=10,
+        ))
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",
             json={"instruction": "Make a short montage"},
@@ -686,6 +694,14 @@ def test_ai_visual_opt_in_without_api_key_sends_no_frames(tmp_path, monkeypatch)
         project = client.post(
             "/api/miniapp/projects", json={"title": "No key"}, headers=headers
         ).json()
+        project_id = __import__("uuid").UUID(project["id"])
+        client.app.state.runtime.database.save_media_asset(MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.IMAGE,
+            original_filename="still.jpg",
+            storage_key=f"projects/{project_id}/media/still.jpg",
+            size_bytes=10,
+        ))
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",
             json={"instruction": "Make a video", "analyze_visuals": True},

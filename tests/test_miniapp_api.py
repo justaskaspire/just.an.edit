@@ -567,6 +567,7 @@ def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monk
     assert storyboard["detected_boundaries"] == 2
     assert [scene["keyframe_seconds"] for scene in storyboard["scenes"]] == [1, 3, 5]
     assert storyboard["keyframes"] == [{
+        "frame_id": f"{project_id}:1.000",
         "timestamp_seconds": 1.0,
         "mime_type": "image/jpeg",
         "data_base64": "anBlZw==",
@@ -659,9 +660,11 @@ def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, 
     async def fake_analyze(self, *, instruction, frames, response_model):
         calls["instruction"] = instruction
         calls["frame_count"] = len(frames)
+        calls["frame_ids"] = [frame.frame_id for frame in frames]
         assert response_model is StoryboardVisualAnalysis
         return StoryboardVisualAnalysis(
             frames=[VisualFrameAnalysis(
+                frame_id=frames[0].frame_id,
                 timestamp_seconds=1.0,
                 description="A person walking outdoors",
                 visible_subjects=["person"],
@@ -716,7 +719,11 @@ def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, 
     assert creative["visual_context"] == "Outdoor walking scene."
     assert len(creative["decisions"]) == 2
     assert creative["estimated_duration_seconds"] == 6
-    assert calls == {"instruction": "Make a calm travel montage", "frame_count": 1}
+    assert calls == {
+        "instruction": "Make a calm travel montage",
+        "frame_count": 1,
+        "frame_ids": [f"{project_id}:1.000"],
+    }
     assert before == after
     assert jobs == []
 

@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     database_path: Path = Path("data/just_an_edit.sqlite3")
     max_media_bytes: int = Field(default=512 * 1024 * 1024, ge=1)
+    # Optional; only used when a request explicitly opts into external visual analysis.
+    openrouter_api_key: str | None = None
+    openrouter_vision_model: str = "openrouter/free"
 
 
 @lru_cache(maxsize=1)

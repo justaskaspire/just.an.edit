@@ -62,7 +62,11 @@ class OpenRouterVisionProvider(VisionAIProvider):
                 "Do not infer identity, hidden context, or events between frames. "
                 "Each image is preceded by its exact frame_id and timestamp. Return that "
                 "frame_id unchanged for every analysis; never invent or reuse an ID. "
-                "Mark uncertainty and return JSON matching this schema: "
+                "For each frame, score story_relevance_score (0-1) against the editing instruction, "
+                "and visual_interest_score (0-1) for visible composition/subject interest. These are "
+                "subjective frame-level estimates, not objective truth. Set suggested_role to opening, "
+                "development, transition, ending, or unspecified only when visually defensible. "
+                "Do not infer motion or events between frames. Mark uncertainty and return JSON matching this schema: "
                 + json.dumps(response_model.model_json_schema())
                 + "\nEditing instruction: " + instruction[:2000]
             ),

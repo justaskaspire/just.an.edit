@@ -202,3 +202,7 @@ When optional visual analysis returns identical normalized frame-description wor
 ### Advisory shot-diversity signal
 
 The shot proposal now includes an optional descriptor-diversity score for each shot after the first when adjacent analyzed frames share comparable metadata. It compares only model-provided visible-subject labels, activity, setting, and composition. The score is the fraction of comparable descriptor categories that differ; it is not a quality score, proof of visual variety, or a reason to reorder/remove shots. Missing descriptors produce an unscored result. The Mini App labels it as descriptor diversity. This remains preview-only.
+
+### Role-aware shot pacing
+
+When optional visual analysis supplies a scene role, the preview varies the baseline pace target modestly: opening and ending shots use 1.15×, transition shots 0.85×, and development/unspecified shots 1.0×. Each duration remains capped by the source scene and any requested total duration. Without a visual role, the original fast/normal/slow baseline is unchanged. This is a transparent editorial heuristic, not motion-aware timing or a claim about the scene's true importance; it remains preview-only.

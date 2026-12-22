@@ -353,6 +353,7 @@ class TimelineRenderService:
             "[V4+ Styles]",
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
             "Style: Default,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,40,40,36,1",
+            "Style: Box,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,3,8,0,2,40,40,36,1",
             "",
             "[Events]",
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -367,16 +368,19 @@ class TimelineRenderService:
                 .replace("\n", "\\N")
                 .replace("\r", "\\N")
             )
-            background = caption.background_color or "#000000"
+            style = "Box" if caption.background_color is not None else "Default"
             override = (
                 f"{{\\an{alignments[str(caption.position)]}"
                 f"\\fs{caption.font_size}"
                 f"\\c{ass_color(caption.text_color)}"
-                f"\\3c{ass_color(background)}"
-                f"\\bord{8 if caption.background_color else 2}}}"
+                + (
+                    f"\\4c{ass_color(caption.background_color)}"
+                    if caption.background_color is not None else ""
+                )
+                + "}"
             )
             lines.append(
                 f"Dialogue: 0,{ass_time(caption.start_seconds)},{ass_time(caption.end_seconds)},"
-                f"Default,,0,0,0,,{override}{text}"
+                f"{style},,0,0,0,,{override}{text}"
             )
         destination.write_text("\n".join(lines) + "\n", encoding="utf-8")

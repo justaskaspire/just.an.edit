@@ -127,7 +127,7 @@ def test_cloudflare_adapter_surfaces_invalid_json_without_fallback(monkeypatch):
             return FakeResponse()
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    provider = CloudflareWorkersAIProvider(account_id="account", api_token="secret")
+    provider = CloudflareWorkersAIProvider(account_id="account", api_token="secret", free_plan_confirmed=True)
     with pytest.raises(AIProviderError, match="invalid structured response"):
         asyncio.run(provider.generate_structured(
             task="plan",

@@ -36,3 +36,43 @@
 
 .caption-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .caption-actions button { padding: 7px 9px; }
+
+
+.ai-brain-panel textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--border, #303642);
+  border-radius: 12px;
+  background: var(--surface, #111722);
+  color: inherit;
+  font: inherit;
+}
+.ai-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted, #9aa4b2);
+}
+.ai-consent input { flex: 0 0 auto; margin-top: 3px; }
+.ai-preview-result {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border, #303642);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ai-preview-result pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}

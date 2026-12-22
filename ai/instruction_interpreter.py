@@ -46,8 +46,10 @@ class InstructionInterpreter:
         if any(x in text for x in ("no music", "without music", "mute the music")):
             include_music = False
 
-        include_captions = True if any(x in text for x in ("add captions", "with captions", "subtitles")) else None
-        if any(x in text for x in ("no captions", "without captions")):
+        include_captions = True if any(
+            x in text for x in ("add captions", "with captions", "captions", "subtitles")
+        ) else None
+        if any(x in text for x in ("no captions", "without captions", "no subtitles", "without subtitles")):
             include_captions = False
 
         transition = "dissolve" if any(x in text for x in ("dissolve", "crossfade")) else None

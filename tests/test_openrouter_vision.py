@@ -22,6 +22,8 @@ def test_provider_rejects_paid_models_and_invalid_configuration():
         OpenRouterVisionProvider(" ")
     with pytest.raises(ValueError):
         OpenRouterVisionProvider("key", timeout_seconds=100)
+    with pytest.raises(ValueError):
+        OpenRouterVisionProvider("key", timeout_seconds=float("nan"))
 
 
 def test_provider_accepts_free_router_and_explicit_free_models():

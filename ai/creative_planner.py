@@ -93,7 +93,6 @@ class CreativeDecisionPlanner:
         # Python's stable sort preserves original order for equal scores.
         if any(item[0] is not None for item in scene_items):
             scene_items.sort(key=lambda item: (item[0] is None, -(item[0] or 0), item[1]))
-        else:
         remaining = intent.target_duration_seconds
         cursor = 0.0
         decisions: list[ShotDecision] = []

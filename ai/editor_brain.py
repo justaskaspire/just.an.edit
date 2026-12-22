@@ -1,7 +1,10 @@
 """Consent-gated AI intent interpretation with deterministic local planning."""
 from __future__ import annotations
 
+from pydantic import ValidationError
+
 from ai.models import EditingIntent
+from ai.providers.base import AIProviderError
 from ai.providers.catalog import Capability
 from ai.providers.factory import build_text_provider_router
 
@@ -36,10 +39,20 @@ class AIEditingBrain:
                 ),
                 response_model=EditingIntent,
             )
-            intent = EditingIntent.model_validate({
-                **result.model_dump(),
-                "original_instruction": instruction,
-            })
+            try:
+                # Revalidate at the brain boundary: adapters are not the only
+                # possible implementations of the provider contract.
+                intent = EditingIntent.model_validate({
+                    **result.model_dump(),
+                    "original_instruction": instruction,
+                })
+            except (AttributeError, TypeError, ValidationError) as exc:
+                # Invalid model output is not a temporary outage. Surface it
+                # to the route so it can use the deterministic local parser;
+                # do not route the same malformed answer to another provider.
+                raise AIProviderError(
+                    "AI provider returned an invalid editing intent; using local interpretation."
+                ) from exc
             return intent, target.provider_id
 
         return await router.execute(

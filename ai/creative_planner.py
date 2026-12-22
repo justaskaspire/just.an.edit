@@ -93,16 +93,13 @@ class CreativeDecisionPlanner:
         # Python's stable sort preserves original order for equal scores.
         if any(item[0] is not None for item in scene_items):
             scene_items.sort(key=lambda item: (item[0] is None, -(item[0] or 0), item[1]))
-            visual_order_applied = True
         else:
-            visual_order_applied = False
         remaining = intent.target_duration_seconds
         cursor = 0.0
         decisions: list[ShotDecision] = []
         warnings: list[PlanningWarning] = []
 
-        for storyboard in storyboards:
-            for scene in storyboard.scenes:
+        for score, _, storyboard, scene, visual_frame in scene_items:
                 if len(decisions) >= self.MAX_DECISIONS:
                     warnings.append(PlanningWarning(
                         code="shot_plan_limit",
@@ -167,7 +164,14 @@ class CreativeDecisionPlanner:
                     timeline_start_seconds=cursor,
                     duration_seconds=selected_duration,
                     action="trim_to_pace" if trimmed else "keep_scene",
-                    rationale=rationale,
+                    rationale=(
+                        rationale + (
+                            f" Visual model score: {score:.2f}; subjective frame-level suggestion."
+                            if score is not None else ""
+                        )
+                    )[:240],
+                    visual_score=score,
+                    suggested_role=(visual_frame.suggested_role if visual_frame is not None else "unspecified"),
                 ))
                 cursor += selected_duration
                 if remaining is not None:

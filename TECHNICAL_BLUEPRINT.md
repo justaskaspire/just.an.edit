@@ -1,7 +1,7 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption implementation in progress  
+**Implementation status:** Phases 1–6 complete on `feature/audio-captions`; Phase 7 implementation is complete on the separate `feature/ai-editing-brain` branch; Phases 8–10 remain  
 **Repository:** `justaskaspire/just.an.edit`  
 **Current working branch:** `feature/audio-captions`
 
@@ -279,7 +279,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) is in progress on `feature/audio-captions`. Audio mixing and timed caption rendering are implemented and covered by 106 passing Python tests plus a successful Mini App production build in GitHub Actions. The live Fadehost ASS/libass capability and Phase 6 render path remain unverified. Phase 5's Mini App loads on Fadehost, as confirmed by the user; its separate live timeline-render test remains unverified.
+**Progress:** Phases 1–6 have implementation milestones complete on `feature/audio-captions`. Phase 7 is complete on the separate `feature/ai-editing-brain` branch; neither feature branch has been merged. Phase 6 CI run `51165709045` passed 107 Python tests and the Mini App production build, including FFmpeg audio-mix/caption-render integration and caption-style/ASS-escaping regression tests. Fadehost's ASS/libass capability and the live Phase 6 render path remain unverified. Phase 5's Mini App loads on Fadehost, as confirmed by the user; its separate live timeline-render test remains unverified.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.
@@ -291,6 +291,19 @@ just.an.edit/
 8. **Creative Controls:** conversational and professional editing controls, storyboard approval, draft previews, and revisions.
 9. **Advanced Editing:** effects, color grading, keyframes, and richer creative tools.
 10. **Optimization & Release:** render reuse, resource monitoring, quality checks, cleanup, recovery, security, tests, and deployment readiness.
+
+### Phase 6 acceptance result
+
+Phase 6 is complete at the implementation and CI-verified level on `feature/audio-captions`. The implementation includes:
+
+- Source-video audio preservation and per-clip mute, volume, and fades.
+- Dedicated audio tracks for music and sound effects, with timeline placement, playback-rate handling, and basic FFmpeg mixing.
+- Timed captions with position, font size, text color, and optional opaque background boxes.
+- Authenticated Mini App controls for audio settings and caption create/edit/delete.
+- Controlled FFmpeg audio and ASS subtitle filter generation, with temporary ASS cleanup after rendering.
+- Automated API, timeline validation, audio-mix, caption-render, caption-style, and ASS text-escaping coverage.
+
+CI run `51165709045` passed **107 Python tests** and the Mini App production build. The CI environment successfully ran the ASS/libass caption-render integration test. Fadehost's FFmpeg ASS/libass support and a live hosted Phase 6 render have not been verified, so deployment compatibility remains an open check and is not implied by this implementation completion.
 
 ### Milestones
 

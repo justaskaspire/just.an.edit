@@ -65,6 +65,10 @@ The AI planner should be modular. Its responsibilities are separated so that ana
 | Timeline Generator | Produce a validated, structured timeline that can be edited and rendered. |
 | Quality Controller | Check rendered output for technical and planned-content problems. |
 
+### Provider adapter contract
+
+The current implementation defines an asynchronous, provider-neutral structured-output interface and an explicit registry. Provider implementations must return data validated against the requested Pydantic model. The registry does not auto-select or instantiate providers; an empty or absent provider selection means AI services are disabled. Provider adapters must not save project state or start render jobs. Provider-specific credentials, timeouts, quotas, privacy behavior, and free-tier limits must be reviewed before any real provider is integrated. The current project has no live provider adapter and requires no AI API key.
+
 ### Analysis levels
 
 **Automatic intake analysis**

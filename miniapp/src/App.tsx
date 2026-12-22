@@ -50,6 +50,14 @@ type AIPlanPreview = {
       requires_overlap: boolean;
       renderer_supported: boolean;
     }>;
+    audio_cut_suggestions: Array<{
+      after_shot_index: number;
+      current_cut_seconds: number;
+      suggested_cut_seconds: number;
+      marker_strength: number;
+      offset_seconds: number;
+      rationale: string;
+    }>;
     warnings: Array<{ code: string; message: string }>;
     method_note: string;
   };
@@ -449,6 +457,15 @@ export default function App() {
                     {aiPreview.creative_decisions.transition_suggestions.map((item, index) => <small key={index}>
                       Scene {item.from_scene_index} → Scene {item.to_scene_index}: {item.kind}
                       {item.kind === "dissolve" ? ` · ${item.duration_seconds.toFixed(2)}s · requires overlapping clips` : ""}
+                      <br />{item.rationale}
+                    </small>)}
+                  </div>}
+                  {aiPreview.creative_decisions.audio_cut_suggestions?.length > 0 && <div className="subpanel">
+                    <b>Music timing suggestions · preview only</b>
+                    <small>Energy-transient candidates, not confirmed beats. Soundtrack start is assumed to be 0s. No cuts were moved.</small>
+                    {aiPreview.creative_decisions.audio_cut_suggestions.map((item) => <small key={item.after_shot_index}>
+                      After shot {item.after_shot_index}: {item.current_cut_seconds.toFixed(2)}s → candidate {item.suggested_cut_seconds.toFixed(2)}s
+                      · offset {item.offset_seconds.toFixed(2)}s
                       <br />{item.rationale}
                     </small>)}
                   </div>}

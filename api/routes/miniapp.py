@@ -140,7 +140,7 @@ async def create_track(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return track.model_dump(mode="json")
 
- 
+
 @router.post("/projects/{project_id}/clips", status_code=201)
 async def create_clip(
     project_id: UUID,
@@ -395,10 +395,12 @@ async def preview_ai_plan(
     try:
         intent = InstructionInterpreter().interpret(payload.instruction)
         analysis = MediaAnalyzer().analyze(assets)
-        existing = runtime.timeline_editor.get_timeline(project_id)
+        # Reading through the timeline editor creates an empty persisted timeline.
+        # The preview must remain side-effect free, so read storage directly.
+        existing = runtime.database.get_timeline(project_id)
+        frame_rate = existing.frame_rate if existing is not None else 30.0
         plan = TimelineGenerator().generate(
-            project_id, assets, intent,
-            frame_rate=existing.frame_rate,
+            project_id, assets, intent, frame_rate=frame_rate,
         )
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

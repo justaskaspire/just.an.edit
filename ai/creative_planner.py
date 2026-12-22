@@ -124,8 +124,21 @@ class CreativeDecisionPlanner:
                 scene_items.append((score, original_order, storyboard, scene, frame))
                 original_order += 1
 
+        motion_by_scene = motion_activity_by_scene or {}
+
+        def motion_sort_rank(storyboard, scene):
+            measurement = motion_by_scene.get((storyboard.asset_id, scene.index))
+            if measurement is None:
+                return 3
+            level = measurement.get("level") if isinstance(measurement, dict) else getattr(measurement, "level", None)
+            samples = measurement.get("sample_count") if isinstance(measurement, dict) else getattr(measurement, "sample_count", None)
+            if level not in {"low", "moderate", "high"} or not isinstance(samples, int) or samples < 3:
+                return 3
+            return {"high": 0, "moderate": 1, "low": 2}[level]
+
         # Compose a suggested arc from model-assigned roles, then rank within each role.
-        # Unspecified scenes stay between development and transition; source order breaks ties.
+        # Visual score remains primary. Local activity is only a tie-breaker for equal,
+        # non-null visual scores; it is never treated as a quality or action score.
         role_order = {
             "opening": 0,
             "development": 1,
@@ -139,11 +152,11 @@ class CreativeDecisionPlanner:
                     role_order.get(item[4].suggested_role, 2) if item[4] is not None else 2,
                     item[0] is None,
                     -(item[0] or 0),
+                    motion_sort_rank(item[2], item[3]) if item[0] is not None else 3,
                     item[1],
                 )
             )
 
-        motion_by_scene = motion_activity_by_scene or {}
         remaining = intent.target_duration_seconds
         cursor = 0.0
         decisions: list[ShotDecision] = []
@@ -323,6 +336,8 @@ class CreativeDecisionPlanner:
                 rationale += f" Visual model score: {score:.2f}; subjective frame-level suggestion."
             if motion_level is not None:
                 rationale += f" Local motion: {motion_level} ({motion_samples} samples); weak pacing signal only."
+                if score is not None:
+                    rationale += " Activity only breaks equal visual-score ties."
 
             diversity_score = diversity_between(previous_visual_frame, visual_frame)
 

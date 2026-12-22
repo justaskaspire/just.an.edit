@@ -21,6 +21,8 @@ def test_cloudflare_adapter_rejects_unverified_models_and_bad_config():
         CloudflareWorkersAIProvider(account_id="", api_token="token", free_plan_confirmed=True)
     with pytest.raises(ValueError):
         CloudflareWorkersAIProvider(account_id="id", api_token="token", free_plan_confirmed=True, timeout_seconds=90)
+    with pytest.raises(ValueError):
+        CloudflareWorkersAIProvider(account_id="id", api_token="token", free_plan_confirmed=True, timeout_seconds=float("nan"))
 
 
 def test_cloudflare_adapter_posts_to_openai_compatible_endpoint_and_validates(monkeypatch):

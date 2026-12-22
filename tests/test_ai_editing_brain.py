@@ -1,0 +1,102 @@
+from uuid import uuid4
+
+import pytest
+
+from ai.instruction_interpreter import InstructionInterpreter
+from ai.media_analyzer import MediaAnalyzer
+from ai.timeline_generator import TimelineGenerator
+from ai.models import Pace
+from core.models import MediaAsset, MediaKind, TrackKind
+
+
+def test_interpreter_extracts_explicit_editing_preferences():
+    intent = InstructionInterpreter().interpret(
+        "Make a fast-paced cinematic travel video, 30 seconds, 9:16, add music and captions"
+    )
+    assert intent.style == "cinematic"
+    assert intent.pace == Pace.FAST
+    assert intent.target_duration_seconds == 30
+    assert intent.aspect_ratio == "9:16"
+    assert intent.include_music is True
+    assert intent.include_captions is True
+    assert intent.unresolved_questions
+
+
+def test_interpreter_does_not_guess_unspecified_preferences():
+    intent = InstructionInterpreter().interpret("Make a video from my clips")
+    assert intent.style is None
+    assert intent.include_music is None
+    assert intent.include_captions is None
+    assert intent.aspect_ratio is None
+
+
+def test_interpreter_rejects_empty_or_oversized_instructions():
+    parser = InstructionInterpreter()
+    with pytest.raises(ValueError):
+        parser.interpret("   ")
+    with pytest.raises(ValueError):
+        parser.interpret("x" * 4001)
+
+
+def test_media_analyzer_reports_metadata_without_scene_claims():
+    project_id = uuid4()
+    asset = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="clip.mp4", storage_key="clip.mp4", size_bytes=10,
+        duration_seconds=8, width=1920, height=1080, frame_rate=30, has_audio=False,
+    )
+    result = MediaAnalyzer().analyze([asset])[0]
+    assert result.duration_seconds == 8
+    assert result.width == 1920
+    assert any("no audio" in item for item in result.observations)
+    assert not hasattr(result, "scene_description")
+
+
+def test_timeline_generator_builds_sequential_editable_visual_timeline():
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="one.mp4", storage_key="one.mp4", size_bytes=10,
+        duration_seconds=5,
+    )
+    still = MediaAsset(
+        project_id=project_id, kind=MediaKind.IMAGE,
+        original_filename="two.jpg", storage_key="two.jpg", size_bytes=10,
+    )
+    intent = InstructionInterpreter().interpret("Make a calm video")
+    plan = TimelineGenerator().generate(project_id, [video, still], intent)
+    assert plan.timeline.duration_seconds == pytest.approx(8.5)
+    assert [track.kind for track in plan.timeline.tracks] == [TrackKind.VIDEO, TrackKind.IMAGE]
+    assert plan.timeline.tracks[1].clips[0].timeline_start == pytest.approx(5)
+
+
+def test_timeline_generator_respects_target_duration_and_warns_if_short():
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="clip.mp4", storage_key="clip.mp4", size_bytes=10,
+        duration_seconds=4,
+    )
+    intent = InstructionInterpreter().interpret("Make a 10 second video")
+    plan = TimelineGenerator().generate(project_id, [video], intent)
+    assert plan.timeline.duration_seconds == pytest.approx(4)
+    assert any(w.code == "target_duration_unmet" for w in plan.warnings)
+
+
+def test_timeline_generator_uses_music_only_when_requested():
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="clip.mp4", storage_key="clip.mp4", size_bytes=10,
+        duration_seconds=5,
+    )
+    music = MediaAsset(
+        project_id=project_id, kind=MediaKind.AUDIO,
+        original_filename="music.mp3", storage_key="music.mp3", size_bytes=10,
+        duration_seconds=20,
+    )
+    intent = InstructionInterpreter().interpret("Make a video with background music")
+    plan = TimelineGenerator().generate(project_id, [video, music], intent)
+    audio_tracks = [t for t in plan.timeline.tracks if t.kind == TrackKind.AUDIO]
+    assert len(audio_tracks) == 1
+    assert audio_tracks[0].clips[0].timeline_duration == pytest.approx(5)

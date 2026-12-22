@@ -4,6 +4,7 @@ from ai.instruction_interpreter import InstructionInterpreter
 from ai.media_analyzer import MediaAnalyzer
 from ai.providers import AIProvider, AIProviderError, ProviderRegistry
 from ai.timeline_generator import TimelineGenerator
+from ai.storyboard import AssetStoryboard, StoryboardGenerator, StoryboardScene
 
 __all__ = [
     "AIProvider",
@@ -15,4 +16,7 @@ __all__ = [
     "SceneAnalysisError",
     "SceneBoundary",
     "TimelineGenerator",
+    "AssetStoryboard",
+    "StoryboardGenerator",
+    "StoryboardScene",
 ]

@@ -149,3 +149,8 @@ The AI provider layer now includes a curated provider catalogue and a fail-close
 - **Mistral API and Hugging Face Inference Providers:** excluded from automatic routing under the strict $0 rule because the reviewed offers do not satisfy the no-paid-usage/no-pay-as-you-go requirement.
 
 This catalogue is intentionally conservative, not an exhaustive claim that every AI service has been discovered. Provider terms, model availability, region support, quotas, and privacy policies can change. Recheck official provider pages before enabling an adapter. No provider is activated by this catalogue, no API key is configured, and no media is sent externally by these changes.
+
+
+### Capability-aware routing
+
+The provider router now filters configured adapters by task capability, provider catalogue support, explicit enablement, model eligibility, account Free-tier confirmation, and billing state. It supports a preferred-provider order without enabling providers automatically. It only falls back when an adapter raises the explicit `ProviderRouteUnavailable` or `FreeQuotaExceeded` signal; generic errors are surfaced immediately. There is no paid fallback path. Conditional providers such as Groq and Gemini additionally require an explicit per-account model allowlist. This router is infrastructure only: no production adapter is registered by default, and no provider call is made unless application code explicitly supplies enabled targets and executes a task.

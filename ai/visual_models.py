@@ -1,5 +1,7 @@
 """Validated visual observations returned by an optional vision model."""
-from typing import Literal\n\nfrom pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class VisualFrameAnalysis(BaseModel):

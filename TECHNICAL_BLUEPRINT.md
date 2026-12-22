@@ -371,3 +371,8 @@ CreativeDecisionPlanner now emits one TransitionSuggestion for each adjacent pai
 ### Visual narrative evidence validation
 
 Before composing a role-aware sequence, CreativeDecisionPlanner now checks the coverage and diversity of frame-level narrative-role suggestions. It emits explicit preview warnings for partially matched scenes, fewer than two distinct non-unspecified roles, and missing opening/ending roles. It never synthesizes missing roles or claims a verified story arc. Existing preview warning rendering surfaces these messages; no timeline mutation or render behavior is added.
+
+
+### Repetition-review signal
+
+The planner groups exact normalized visual-description strings from matched storyboard frames and warns when multiple scenes share the same wording. This is intentionally a weak, explainable signal: language-model wording equality is not a visual duplicate detector. It never removes, trims, or reorders shots. The warning is preview-only and is rendered by the existing planning-warning UI.

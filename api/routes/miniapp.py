@@ -369,3 +369,42 @@ async def remove_transition(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return None
+
+
+class AIPlanRequest(BaseModel):
+    instruction: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/projects/{project_id}/ai/plan")
+async def preview_ai_plan(
+    project_id: UUID,
+    payload: AIPlanRequest,
+    request: Request,
+    _: int = Depends(require_miniapp_owner),
+):
+    """Return an editable AI draft without saving it or starting a render."""
+    from ai.instruction_interpreter import InstructionInterpreter
+    from ai.media_analyzer import MediaAnalyzer
+    from ai.timeline_generator import TimelineGenerator
+
+    runtime = _runtime(request)
+    project = runtime.project_manager.get_project(project_id)
+    if project is None or project.status != "active":
+        raise HTTPException(status_code=404, detail="Active project not found")
+    assets = runtime.database.list_media_assets(project_id)
+    try:
+        intent = InstructionInterpreter().interpret(payload.instruction)
+        analysis = MediaAnalyzer().analyze(assets)
+        existing = runtime.timeline_editor.get_timeline(project_id)
+        plan = TimelineGenerator().generate(
+            project_id, assets, intent,
+            frame_rate=existing.frame_rate,
+        )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "plan": plan.model_dump(mode="json"),
+        "media_analysis": [item.model_dump(mode="json") for item in analysis],
+        "saved": False,
+        "render_started": False,
+    }

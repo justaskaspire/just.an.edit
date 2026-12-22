@@ -21,7 +21,7 @@ class GeminiProvider(AIProvider):
         self,
         *,
         api_key: str,
-        model: str = "gemini-3.6-flash",
+        model: str = "gemini-3.8-flash",
         free_tier_confirmed: bool = False,
         paid_billing_enabled: bool = False,
         approved_model_ids: frozenset[str] | set[str] | None = None,

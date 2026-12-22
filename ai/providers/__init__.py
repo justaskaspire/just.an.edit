@@ -7,6 +7,7 @@ from ai.providers.free_policy import is_zero_cost_eligible
 from ai.providers.router import FreeQuotaExceeded, ProviderRouteUnavailable, ProviderRouter, ProviderTarget
 from ai.providers.vision_base import VisionAIProvider
 from ai.providers.openrouter_vision import OpenRouterVisionProvider
+from ai.providers.cloudflare_workers_ai import CloudflareWorkersAIProvider
 
 __all__ = [
     "AIProvider",
@@ -14,6 +15,7 @@ __all__ = [
     "ProviderRegistry",
     "VisionAIProvider",
     "OpenRouterVisionProvider",
+    "CloudflareWorkersAIProvider",
     "Capability",
     "FreeAccessStatus",
     "ProviderOffer",

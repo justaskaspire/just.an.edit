@@ -48,12 +48,18 @@ class KeyframeExtractor:
             raise KeyframeExtractionError("Media file is missing or not a regular file")
 
         results: list[KeyframeThumbnail] = []
+        candidates = [value for value in timestamps if value >= 0]
+        if len(candidates) > self.max_thumbnails:
+            last = len(candidates) - 1
+            indexes = [
+                round(index * last / (self.max_thumbnails - 1))
+                for index in range(self.max_thumbnails)
+            ] if self.max_thumbnails > 1 else [0]
+            candidates = [candidates[index] for index in indexes]
         # A private temporary directory is automatically removed, including on errors.
         with tempfile.TemporaryDirectory(prefix="just-an-edit-frames-") as temp_dir:
             root = Path(temp_dir)
-            for timestamp in timestamps[: self.max_thumbnails]:
-                if timestamp < 0:
-                    continue
+            for timestamp in candidates:
                 output = root / f"frame-{len(results):02d}.jpg"
                 command = [
                     self.ffmpeg_path, "-hide_banner", "-loglevel", "error",

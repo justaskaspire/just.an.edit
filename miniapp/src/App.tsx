@@ -193,7 +193,7 @@ export default function App() {
   const requestAIPlan = () => run(async () => {
     if (!projectId) throw new Error("Choose a project first.");
     if (!aiInstruction.trim()) throw new Error("Describe the edit you want first.");
-    if (!aiConsent) throw new Error("Confirm the AI data-sharing notice before continuing.");
+    if (!aiConsent && !visualConsent) throw new Error("Choose at least one AI data-sharing consent before continuing.");
     const result = await api(`/api/miniapp/projects/${projectId}/ai/plan`, {
       method: "POST",
       body: JSON.stringify({ instruction: aiInstruction.trim(), use_ai: aiConsent, analyze_visuals: visualConsent })

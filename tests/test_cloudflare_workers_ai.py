@@ -16,11 +16,11 @@ class Plan(BaseModel):
 
 def test_cloudflare_adapter_rejects_unverified_models_and_bad_config():
     with pytest.raises(ValueError):
-        CloudflareWorkersAIProvider(account_id="id", api_token="token", model="@cf/meta/unreviewed")
+        CloudflareWorkersAIProvider(account_id="id", api_token="token", model="@cf/meta/unreviewed", free_plan_confirmed=True)
     with pytest.raises(ValueError):
-        CloudflareWorkersAIProvider(account_id="", api_token="token")
+        CloudflareWorkersAIProvider(account_id="", api_token="token", free_plan_confirmed=True)
     with pytest.raises(ValueError):
-        CloudflareWorkersAIProvider(account_id="id", api_token="token", timeout_seconds=90)
+        CloudflareWorkersAIProvider(account_id="id", api_token="token", free_plan_confirmed=True, timeout_seconds=90)
 
 
 def test_cloudflare_adapter_posts_to_openai_compatible_endpoint_and_validates(monkeypatch):
@@ -49,7 +49,7 @@ def test_cloudflare_adapter_posts_to_openai_compatible_endpoint_and_validates(mo
             return FakeResponse()
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    provider = CloudflareWorkersAIProvider(account_id="account", api_token="secret")
+    provider = CloudflareWorkersAIProvider(account_id="account", api_token="secret", free_plan_confirmed=True)
     result = asyncio.run(provider.generate_structured(
         task="edit_plan",
         system_prompt="You are an editor.",
@@ -135,3 +135,13 @@ def test_cloudflare_adapter_surfaces_invalid_json_without_fallback(monkeypatch):
             user_prompt="user",
             response_model=Plan,
         ))
+
+
+def test_cloudflare_adapter_requires_confirmed_free_plan_and_no_paid_billing():
+    with pytest.raises(ValueError, match="Confirm the Cloudflare Workers Free plan"):
+        CloudflareWorkersAIProvider(account_id="id", api_token="token")
+    with pytest.raises(ValueError, match="Confirm the Cloudflare Workers Free plan"):
+        CloudflareWorkersAIProvider(
+            account_id="id", api_token="token",
+            free_plan_confirmed=True, paid_billing_enabled=True,
+        )

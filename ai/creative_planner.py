@@ -327,15 +327,17 @@ class CreativeDecisionPlanner:
             if trimmed:
                 rationale = (
                     f"Trimmed to {motion_pace_target:.1f}s {intent.pace.value}-pace role guideline; "
-                    "centered on the representative keyframe."
+                    "centered on keyframe."
                 )
             else:
-                rationale = "Kept the complete detected scene within the selected pace guideline."
+                rationale = "Kept complete scene within selected role guideline."
 
+            # Keep the most decision-relevant evidence concise. Do not slice the
+            # finished rationale: silent truncation can remove important caveats.
             if score is not None:
-                rationale += f" Visual score: {score:.2f}; subjective frame-level suggestion."
+                rationale += f" Visual score {score:.2f} (subjective)."
             if motion_level is not None:
-                rationale += f" Local motion: {motion_level} ({motion_samples} samples); weak pacing signal only."
+                rationale += f" Motion {motion_level}/{motion_samples}; weak pacing signal only."
                 if score is not None:
                     rationale += " Activity only breaks equal visual-score ties."
 

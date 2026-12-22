@@ -57,3 +57,12 @@ def test_storyboard_rejects_non_finite_duration_and_ignores_bad_boundaries():
     )
     assert storyboard.detected_boundaries == 1
     assert len(storyboard.scenes) == 2
+
+
+def test_storyboard_midpoint_calculation_stays_finite_for_large_duration():
+    duration = 1.7e308
+    storyboard = StoryboardGenerator().generate(
+        uuid4(), "long.mp4", duration, []
+    )
+    assert len(storyboard.scenes) == 1
+    assert storyboard.scenes[0].keyframe_seconds == duration / 2

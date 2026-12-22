@@ -318,3 +318,66 @@ def test_same_tentative_visual_group_prefers_cut_even_at_slow_pace():
     )
     assert plan.transition_suggestions[0].kind == "cut"
     assert plan.transition_suggestions[0].requires_overlap is False
+
+
+
+def test_visual_role_gaps_are_reported_without_inventing_opening_or_ending():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, _ = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[VisualFrameAnalysis(
+            frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+            timestamp_seconds=first.keyframe_seconds,
+            description="A frame without a clear narrative role",
+            confidence=0.55,
+            suggested_role="unspecified",
+        )],
+        overall_summary="Only one of two scenes was visually described.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a coherent story"),
+        visual_analysis=visual,
+    )
+
+    codes = {warning.code for warning in plan.warnings}
+    assert "partial_visual_coverage" in codes
+    assert "limited_role_evidence" in codes
+    assert "opening_role_unavailable" in codes
+    assert "ending_role_unavailable" in codes
+    assert [item.scene_index for item in plan.decisions] == [1, 2]
+
+
+def test_missing_ending_role_is_reported_when_only_opening_and_development_exist():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="Establishing frame",
+                confidence=0.8,
+                suggested_role="opening",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Developing frame",
+                confidence=0.8,
+                suggested_role="development",
+            ),
+        ],
+        overall_summary="Opening and development suggestions only.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a story"),
+        visual_analysis=visual,
+    )
+
+    codes = {warning.code for warning in plan.warnings}
+    assert "ending_role_unavailable" in codes
+    assert "opening_role_unavailable" not in codes

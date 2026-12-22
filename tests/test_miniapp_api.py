@@ -578,6 +578,35 @@ def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monk
 
 
 
+def test_ai_plan_ai_opt_in_without_configured_provider_uses_local_fallback(tmp_path):
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "AI fallback"}, headers=headers
+        ).json()
+        project_id = __import__("uuid").UUID(project["id"])
+        client.app.state.runtime.database.save_media_asset(MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.IMAGE,
+            original_filename="still.jpg",
+            storage_key=f"projects/{project_id}/media/still.jpg",
+            size_bytes=10,
+        ))
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={"instruction": "Make a cinematic video", "use_ai": True},
+            headers=headers,
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["ai_planning_requested"] is True
+    assert data["ai_provider_used"] is None
+    assert data["plan"]["intent"]["style"] == "cinematic"
+    assert data["saved"] is False
+    assert data["render_started"] is False
+
+
 def test_ai_visual_analysis_is_off_by_default_and_never_instantiates_provider(tmp_path, monkeypatch):
     from ai.providers.openrouter_vision import OpenRouterVisionProvider
 

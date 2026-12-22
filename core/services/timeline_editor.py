@@ -49,7 +49,13 @@ class TimelineEditor:
             or frame_rate <= 0
         ):
             raise TimelineEditError("Timeline positions and source ranges must be finite numbers.")
-        return round(round(value * frame_rate) / frame_rate, 9)
+        scaled_value = value * frame_rate
+        if not math.isfinite(scaled_value):
+            raise TimelineEditError("Timeline position or source range exceeds the safe numeric range.")
+        snapped = round(round(scaled_value) / frame_rate, 9)
+        if not math.isfinite(snapped):
+            raise TimelineEditError("Snapped timeline value exceeds the safe numeric range.")
+        return snapped
 
     def _save(self, timeline: Timeline, note: str) -> Timeline:
         clips = [clip for track in timeline.tracks for clip in track.clips]

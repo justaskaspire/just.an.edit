@@ -172,3 +172,8 @@ Only text capability is currently exposed for Cloudflare in the provider catalog
 ### Explicit provider router construction
 
 `build_text_provider_router(settings)` now constructs only the four initially approved text adapters when their individual configuration gates are satisfied. No credentials means no enabled routes. Groq and Gemini require exact comma-separated account-approved model IDs in addition to Free-tier confirmation; Gemini also requires explicit acknowledgement of Google's Free-tier data-use terms. OpenRouter accepts only its free route and can be disabled when paid billing is enabled. Cloudflare requires account credentials, explicit Workers Free confirmation, and the paid-billing flag to remain false. The factory does not make provider calls or transmit media; callers must still explicitly execute a router operation. Vision remains a separate consent-gated capability and is not automatically registered as a text route.
+
+
+### Consent-gated text AI planning
+
+The authenticated Mini App AI-plan request accepts `use_ai: true` to explicitly request text-based interpretation through the configured four-provider free-only router. This consent sends the user's instruction and coarse technical media metadata (asset index, kind, duration, dimensions, audio presence) only. It does not send filenames, media bytes, thumbnails, or frames. If no eligible provider is configured or free routes are unavailable, the preview falls back to the local deterministic interpreter and returns a warning. AI output is validated as `EditingIntent`, and the original instruction is preserved. The result remains preview-only: no timeline save and no render. The Mini App consent control is not yet implemented; API callers must set the flag explicitly.

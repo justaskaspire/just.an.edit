@@ -38,6 +38,17 @@ type AIPlanPreview = {
       suggested_role: "opening" | "development" | "transition" | "ending" | "unspecified";
       continuity_group: string | null;
     }>;
+    transition_suggestions: Array<{
+      from_asset_name: string;
+      from_scene_index: number;
+      to_asset_name: string;
+      to_scene_index: number;
+      kind: "cut" | "dissolve";
+      duration_seconds: number;
+      rationale: string;
+      requires_overlap: boolean;
+      renderer_supported: boolean;
+    }>;
     warnings: Array<{ code: string; message: string }>;
     method_note: string;
   };
@@ -432,6 +443,14 @@ export default function App() {
                     {decision.asset_name} · Scene {decision.scene_index} · {decision.action.replace(/_/g, " ")} · {decision.suggested_role} · {decision.continuity_group ? `visual group ${decision.continuity_group}` : "no continuity match"} · {decision.visual_score === null ? "unscored" : `visual score ${(decision.visual_score * 100).toFixed(0)}%`} · source {decision.source_in_seconds.toFixed(1)}–{decision.source_out_seconds.toFixed(1)}s · timeline {decision.timeline_start_seconds.toFixed(1)}s · {decision.duration_seconds.toFixed(1)}s
                     <br />{decision.rationale}
                   </small>)}
+                  {aiPreview.creative_decisions.transition_suggestions?.length > 0 && <div className="subpanel">
+                    <b>Transition suggestions · preview only</b>
+                    {aiPreview.creative_decisions.transition_suggestions.map((item, index) => <small key={index}>
+                      Scene {item.from_scene_index} → Scene {item.to_scene_index}: {item.kind}
+                      {item.kind === "dissolve" ? ` · ${item.duration_seconds.toFixed(2)}s · requires overlapping clips` : ""}
+                      <br />{item.rationale}
+                    </small>)}
+                  </div>}
                   <small>{aiPreview.creative_decisions.method_note}</small>
                   {aiPreview.creative_decisions.warnings.map((warning, index) => <small className="muted" key={index}>{warning.message}</small>)}
                 </div>}

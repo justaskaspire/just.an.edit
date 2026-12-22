@@ -2,6 +2,8 @@
 
 from ai.providers.base import AIProvider, AIProviderError
 from ai.providers.registry import ProviderRegistry
+from ai.providers.catalog import Capability, FreeAccessStatus, ProviderOffer, PROVIDER_CATALOG, get_provider_offer, routable_free_offers
+from ai.providers.free_policy import is_zero_cost_eligible
 from ai.providers.vision_base import VisionAIProvider
 from ai.providers.openrouter_vision import OpenRouterVisionProvider
 
@@ -11,4 +13,11 @@ __all__ = [
     "ProviderRegistry",
     "VisionAIProvider",
     "OpenRouterVisionProvider",
+    "Capability",
+    "FreeAccessStatus",
+    "ProviderOffer",
+    "PROVIDER_CATALOG",
+    "get_provider_offer",
+    "routable_free_offers",
+    "is_zero_cost_eligible",
 ]

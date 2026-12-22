@@ -521,10 +521,11 @@ def test_ai_text_provider_is_not_called_without_explicit_opt_in(tmp_path, monkey
         project_id = __import__("uuid").UUID(project["id"])
         client.app.state.runtime.database.save_media_asset(MediaAsset(
             project_id=project_id,
-            kind=MediaKind.IMAGE,
-            original_filename="still.jpg",
-            storage_key=f"projects/{project_id}/media/still.jpg",
-            size_bytes=10,
+            kind=MediaKind.VIDEO,
+            original_filename="clip.mp4",
+            storage_key=f"projects/{project_id}/media/clip.mp4",
+            size_bytes=100,
+            duration_seconds=6,
         ))
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",

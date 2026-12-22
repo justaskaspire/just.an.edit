@@ -377,20 +377,17 @@ class CreativeDecisionPlanner:
             transition_suggestions=transition_suggestions,
             warnings=warnings,
             method_note=(
-                "This is a deterministic, review-only proposal. Pace guidelines are initial "
-                "heuristics (fast 2.5s, normal 4s, slow 6s per shot), not universal rules. "
-                "Trims are centered on representative scene keyframes; a still frame cannot "
-                "establish motion or full story meaning; no story meaning is inferred from a still frame. When visual scores exist, scenes are "
-                "ranked by suggested narrative role (opening, development, unspecified, "
-                "transition, ending), then by the mean of available frame-level relevance/interest "
-                "scores within each role. These are subjective frame-level suggestions, not "
-                "objective quality measures or verified continuity relationships. Diversity scores "
-                "compare only available model-provided subject/activity/setting/composition labels "
-                "between adjacent proposed shots; they are descriptive differences, not quality scores, "
-                "and never reorder or remove shots. When a visual role is supplied, shot duration uses "
-                "a small role-based variation (opening/ending 1.15x, transition 0.85x, other roles 1.0x) "
-                "of the requested pace guideline, capped by source-scene and target duration. This is "
-                "not motion-aware timing and never changes the requested overall pace."
+                "Deterministic, review-only proposal. Initial pace guidelines are fast 2.5s, "
+                "normal 4s and slow 6s per shot; these are heuristics, not universal rules. "
+                "Trims center on representative scene keyframes. A still frame cannot establish "
+                "motion, story meaning or verified continuity. When visual scores exist, shots "
+                "are grouped by suggested role, then ranked by available frame relevance/interest "
+                "scores within each role; these are subjective suggestions, not objective quality "
+                "measures. Diversity compares available subject/activity/setting/composition labels "
+                "between adjacent shots; it does not score quality or change shot order. Supplied "
+                "visual roles can vary duration slightly (opening/ending 1.15x, transition 0.85x), "
+                "bounded by source-scene and target duration. Timing is not motion-aware and does "
+                "not change the requested overall pace."
             ),
             visual_context=visual_context,
             visual_opportunities=visual_opportunities,

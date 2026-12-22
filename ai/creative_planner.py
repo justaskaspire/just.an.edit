@@ -326,18 +326,21 @@ class CreativeDecisionPlanner:
             trimmed = selected_duration + 1e-9 < scene_duration
             if trimmed:
                 rationale = (
-                    f"Trimmed to {motion_pace_target:.1f}s {intent.pace.value}-pace role guideline; "
-                    "centered on keyframe."
+                    f"Trimmed to {motion_pace_target:.1f}s {intent.pace.value}-pace "
+                    "role guideline; keyframe-centered."
                 )
             else:
                 rationale = "Kept complete scene within selected role guideline."
 
-            # Keep the most decision-relevant evidence concise. Do not slice the
-            # finished rationale: silent truncation can remove important caveats.
+            # Keep rationale compact at composition time. Never slice completed
+            # text: all caveats must remain readable and fit the schema limit.
             if score is not None:
-                rationale += f" Visual score {score:.2f} (subjective)."
+                rationale += f" Visual score {score:.2f}; subjective."
             if motion_level is not None:
-                rationale += f" Motion {motion_level}/{motion_samples}; weak pacing signal only."
+                rationale += (
+                    f" Motion {motion_level} ({motion_samples} samples); "
+                    "weak pacing signal only."
+                )
                 if score is not None:
                     rationale += " Activity only breaks equal visual-score ties."
 
@@ -352,7 +355,7 @@ class CreativeDecisionPlanner:
                 timeline_start_seconds=cursor,
                 duration_seconds=selected_duration,
                 action="trim_to_pace" if trimmed else "keep_scene",
-                rationale=rationale[:240],
+                rationale=rationale,
                 visual_score=score,
                 diversity_score=diversity_score,
                 suggested_role=(
@@ -371,8 +374,12 @@ class CreativeDecisionPlanner:
 
         transition_suggestions: list[TransitionSuggestion] = []
         for previous, current in zip(decisions, decisions[1:]):
+            # Model-generated group labels are local to a source asset.
+            # Reusing the same text in two different videos is not evidence of
+            # continuity between those videos.
             same_visual_group = (
-                previous.continuity_group is not None
+                previous.asset_id == current.asset_id
+                and previous.continuity_group is not None
                 and previous.continuity_group == current.continuity_group
             )
             use_dissolve = intent.pace == Pace.SLOW and not same_visual_group
@@ -497,7 +504,8 @@ class CreativeDecisionPlanner:
                 "Deterministic, review-only proposal. Pace values (fast 2.5s, normal 4s, "
                 "slow 6s) are heuristics. A still frame cannot establish motion or no story meaning. "
                 "Visual role and frame scores are subjective suggestions, not verified continuity "
-                "or story meaning; diversity labels are not quality scores. Role-based "
+                "or story meaning; continuity labels are compared only within the same source asset, "
+                "and diversity labels are not quality scores. Role-based "
                 "timing is not motion-aware timing without at least three valid local samples; "
                 "when available, low/moderate/high activity applies only a small pacing heuristic, "
                 "not action recognition or a quality score. Audio alignment uses nearby energy transients, "

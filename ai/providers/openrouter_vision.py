@@ -38,8 +38,8 @@ class OpenRouterVisionProvider(VisionAIProvider):
         normalized_model = model.strip()
         if normalized_model != "openrouter/free" and not normalized_model.endswith(":free"):
             raise ValueError("Only openrouter/free or a model ID ending in :free is allowed.")
-        if timeout_seconds <= 0 or timeout_seconds > 60:
-            raise ValueError("timeout_seconds must be between 0 and 60.")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0 or timeout_seconds > 60:
+            raise ValueError("timeout_seconds must be finite and between 0 and 60.")
         self.api_key = api_key.strip()
         self.model = normalized_model
         self.timeout_seconds = timeout_seconds

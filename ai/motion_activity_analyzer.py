@@ -44,7 +44,9 @@ class MotionActivityAnalyzer:
     ) -> None:
         if not math.isfinite(sample_rate) or not 0.5 <= sample_rate <= 5:
             raise ValueError("sample_rate must be between 0.5 and 5")
-        if timeout_seconds <= 0 or max_duration_seconds <= 0 or max_samples <= 0:
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be finite and positive")
+        if max_duration_seconds <= 0 or max_samples <= 0:
             raise ValueError("analysis limits must be positive")
         if max_samples < sample_rate * max_duration_seconds:
             raise ValueError("max_samples must cover the configured duration and sample rate")

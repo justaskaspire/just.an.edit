@@ -247,3 +247,5 @@ The AI preview now measures coarse frame-to-frame luminance differences locally 
 - These safeguards do not prove that higher-confidence observations are correct. All model-provided descriptions, roles, and scores remain subjective suggestions for human review.
 
 - **Tentative continuity variance check:** within one source video and one model-assigned continuity group, differing non-empty activity or setting descriptions now produce a review warning. The planner does not assume the group is wrong, claim the observations are contradictory facts, or automatically split/reorder shots. Real scenes can change over time.
+
+- **Tentative subject-label variance check:** within one source video and one model-assigned continuity group, frames with non-empty visible-subject labels that have no normalized label overlap now produce a review warning. Different labels may reflect subjects entering/leaving or alternate wording; this is not identity recognition and does not prove a continuity break. The planner does not reorder or remove shots.

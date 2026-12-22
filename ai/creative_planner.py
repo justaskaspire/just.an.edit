@@ -86,9 +86,24 @@ class CreativeDecisionPlanner:
                 scene_items.append((score, original_order, storyboard, scene, frame))
                 original_order += 1
 
-        # Rank scored scenes first; ties and unscored scenes retain source order.
-        if any(item[0] is not None for item in scene_items):
-            scene_items.sort(key=lambda item: (item[0] is None, -(item[0] or 0), item[1]))
+        # Compose a suggested arc from model-assigned roles, then rank within each role.
+        # Unspecified scenes stay between development and transition; source order breaks ties.
+        role_order = {
+            "opening": 0,
+            "development": 1,
+            "unspecified": 2,
+            "transition": 3,
+            "ending": 4,
+        }
+        if any(item[4] is not None for item in scene_items):
+            scene_items.sort(
+                key=lambda item: (
+                    role_order.get(item[4].suggested_role, 2) if item[4] is not None else 2,
+                    item[0] is None,
+                    -(item[0] or 0),
+                    item[1],
+                )
+            )
 
         remaining = intent.target_duration_seconds
         cursor = 0.0
@@ -202,8 +217,10 @@ class CreativeDecisionPlanner:
                 "heuristics (fast 2.5s, normal 4s, slow 6s per shot), not universal rules. "
                 "Trims are centered on representative scene keyframes; a still frame cannot "
                 "establish motion or full story meaning; no story meaning is inferred from a still frame. When visual scores exist, scenes are "
-                "ranked by the mean of available frame-level relevance/interest scores; this is "
-                "a subjective model suggestion, not an objective quality measure."
+                "ranked by suggested narrative role (opening, development, unspecified, "
+                "transition, ending), then by the mean of available frame-level relevance/interest "
+                "scores within each role. These are subjective frame-level suggestions, not "
+                "objective quality measures or verified continuity relationships."
             ),
             visual_context=visual_context,
             visual_opportunities=visual_opportunities,

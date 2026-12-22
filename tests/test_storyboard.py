@@ -46,3 +46,14 @@ def test_storyboard_rejects_invalid_duration_or_limit():
         StoryboardGenerator(max_scenes_per_asset=0)
     with pytest.raises(ValueError):
         StoryboardGenerator().generate(uuid4(), "clip.mp4", 0, [])
+
+
+def test_storyboard_rejects_non_finite_duration_and_ignores_bad_boundaries():
+    with pytest.raises(ValueError, match="finite and positive"):
+        StoryboardGenerator().generate(uuid4(), "clip.mp4", float("inf"), [])
+    storyboard = StoryboardGenerator().generate(
+        uuid4(), "clip.mp4", 10,
+        [SceneBoundary(float("nan")), SceneBoundary(float("inf")), SceneBoundary(5)],
+    )
+    assert storyboard.detected_boundaries == 1
+    assert len(storyboard.scenes) == 2

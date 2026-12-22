@@ -223,7 +223,8 @@ class CreativeDecisionPlanner:
             level = measurement.get("level") if isinstance(measurement, dict) else getattr(measurement, "level", None)
             samples = measurement.get("sample_count") if isinstance(measurement, dict) else getattr(measurement, "sample_count", None)
             if (
-                level not in {"low", "moderate", "high"}
+                not isinstance(level, str)
+                or level not in {"low", "moderate", "high"}
                 or not isinstance(samples, int)
                 or isinstance(samples, bool)
                 or not 3 <= samples <= 1200
@@ -450,7 +451,8 @@ class CreativeDecisionPlanner:
                 motion_level = motion.get("level") if isinstance(motion, dict) else getattr(motion, "level", None)
                 motion_samples = motion.get("sample_count") if isinstance(motion, dict) else getattr(motion, "sample_count", None)
                 if (
-                    motion_level not in {"low", "moderate", "high"}
+                    not isinstance(motion_level, str)
+                    or motion_level not in {"low", "moderate", "high"}
                     or not isinstance(motion_samples, int)
                     or isinstance(motion_samples, bool)
                     or not 3 <= motion_samples <= 1200

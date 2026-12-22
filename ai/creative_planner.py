@@ -48,6 +48,19 @@ class TransitionSuggestion(BaseModel):
     renderer_supported: bool = True
 
 
+class AudioCutSuggestion(BaseModel):
+    """A possible cut alignment to a local audio-energy transient; never applied."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    after_shot_index: int = Field(ge=1, le=23)
+    current_cut_seconds: float = Field(ge=0, allow_inf_nan=False)
+    suggested_cut_seconds: float = Field(ge=0, allow_inf_nan=False)
+    marker_strength: float = Field(ge=0, allow_inf_nan=False)
+    offset_seconds: float = Field(ge=0, le=0.35, allow_inf_nan=False)
+    rationale: str = Field(min_length=1, max_length=240)
+
+
 class CreativeDecisionPlan(BaseModel):
     """Reviewable shot sequence produced by deterministic editorial heuristics."""
 
@@ -58,6 +71,7 @@ class CreativeDecisionPlan(BaseModel):
     estimated_duration_seconds: float = Field(ge=0, allow_inf_nan=False)
     decisions: list[ShotDecision] = Field(max_length=24)
     transition_suggestions: list[TransitionSuggestion] = Field(default_factory=list, max_length=23)
+    audio_cut_suggestions: list[AudioCutSuggestion] = Field(default_factory=list, max_length=23)
     warnings: list[PlanningWarning] = Field(default_factory=list)
     method_note: str = Field(min_length=1, max_length=1000)
     visual_context: str | None = Field(default=None, max_length=600)
@@ -80,6 +94,7 @@ class CreativeDecisionPlanner:
         intent: EditingIntent,
         *,
         visual_analysis=None,
+        audio_energy_markers=None,
     ) -> CreativeDecisionPlan:
         pace_target = self.PACE_TARGET_SECONDS[intent.pace]
         visual_by_frame_id = {}
@@ -363,6 +378,64 @@ class CreativeDecisionPlanner:
                 ),
             ))
 
+        # Match internal shot boundaries to nearby local energy transients.
+        # Preview-only assumption: soundtrack begins at timeline zero.
+        audio_cut_suggestions: list[AudioCutSuggestion] = []
+        valid_markers = []
+        for marker in audio_energy_markers or []:
+            timestamp = marker.get("timestamp_seconds") if isinstance(marker, dict) else getattr(marker, "timestamp_seconds", None)
+            strength = marker.get("strength") if isinstance(marker, dict) else getattr(marker, "strength", None)
+            if (
+                isinstance(timestamp, (int, float))
+                and isinstance(strength, (int, float))
+                and math.isfinite(timestamp) and timestamp >= 0
+                and math.isfinite(strength) and strength >= 0
+            ):
+                valid_markers.append((float(timestamp), float(strength)))
+        valid_markers.sort(key=lambda item: item[0])
+        used_marker_indexes = set()
+        unmatched_cuts = 0
+        for index, (_, current) in enumerate(zip(decisions, decisions[1:]), start=1):
+            cut_time = current.timeline_start_seconds
+            candidates = [
+                (abs(timestamp - cut_time), marker_index, timestamp, strength)
+                for marker_index, (timestamp, strength) in enumerate(valid_markers)
+                if marker_index not in used_marker_indexes
+                and abs(timestamp - cut_time) <= 0.35
+            ]
+            if not candidates:
+                unmatched_cuts += 1
+                continue
+            offset, marker_index, timestamp, strength = min(candidates)
+            used_marker_indexes.add(marker_index)
+            audio_cut_suggestions.append(AudioCutSuggestion(
+                after_shot_index=index,
+                current_cut_seconds=cut_time,
+                suggested_cut_seconds=timestamp,
+                marker_strength=strength,
+                offset_seconds=offset,
+                rationale=(
+                    "Nearby audio-energy transient candidate; soundtrack start is assumed "
+                    "to be timeline zero. Review manually; this is not a confirmed beat."
+                ),
+            ))
+        if audio_energy_markers and len(decisions) > 1 and not audio_cut_suggestions:
+            warnings.append(PlanningWarning(
+                code="audio_alignment_evidence_weak",
+                message=(
+                    "No audio-energy candidates were close enough to proposed cuts; "
+                    "the original pace-based shot timing was retained."
+                ),
+            ))
+        elif unmatched_cuts and audio_cut_suggestions:
+            warnings.append(PlanningWarning(
+                code="partial_audio_alignment",
+                message=(
+                    f"Audio-energy candidates matched {len(audio_cut_suggestions)} of "
+                    f"{len(decisions) - 1} proposed cuts; unmatched cuts retain their original timing."
+                ),
+            ))
+
         visual_context = None
         visual_opportunities: list[str] = []
         if visual_analysis is not None:
@@ -375,19 +448,16 @@ class CreativeDecisionPlanner:
             estimated_duration_seconds=cursor,
             decisions=decisions,
             transition_suggestions=transition_suggestions,
+            audio_cut_suggestions=audio_cut_suggestions,
             warnings=warnings,
             method_note=(
-                "Deterministic, review-only proposal. Initial pace guidelines are fast 2.5s, "
-                "normal 4s and slow 6s per shot; these are heuristics, not universal rules. "
-                "Trims center on representative scene keyframes. A still frame cannot establish "
-                "motion, story meaning or verified continuity. When visual scores exist, shots "
-                "are grouped by suggested role, then ranked by available frame relevance/interest "
-                "scores within each role; these are subjective suggestions, not objective quality "
-                "measures. Diversity compares available subject/activity/setting/composition labels "
-                "between adjacent shots; it does not score quality or change shot order. Supplied "
-                "visual roles can vary duration slightly (opening/ending 1.15x, transition 0.85x), "
-                "bounded by source-scene and target duration. Timing is not motion-aware and does "
-                "not change the requested overall pace."
+                "Deterministic, review-only proposal. Pace values (fast 2.5s, normal 4s, "
+                "slow 6s) are heuristics. A still frame cannot establish motion or no story meaning. "
+                "Visual role and frame scores are subjective suggestions, not verified continuity "
+                "or objective quality scores. Diversity labels compare descriptors only. Role-based "
+                "timing is not motion-aware timing. Audio alignment uses nearby energy transients, "
+                "not confirmed beats, and assumes soundtrack start at timeline zero; suggestions "
+                "never move cuts or change the requested overall pace."
             ),
             visual_context=visual_context,
             visual_opportunities=visual_opportunities,

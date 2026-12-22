@@ -366,3 +366,8 @@ The Mini App includes separate consent controls for text planning and visual ana
 ### Review-only transition advice
 
 CreativeDecisionPlanner now emits one TransitionSuggestion for each adjacent pair in its proposed shot sequence. Fast and normal pace use a direct-cut recommendation by default. Slow pace may suggest a short dissolve when the pair does not share the same tentative continuity label; a shared label favors a cut. The rationale explicitly distinguishes editorial heuristics from measured visual compatibility. Suggestions are preview metadata only and never create TimelineTransition records, alter clip positions, save, or render. Dissolve suggestions are marked as requiring overlap. The renderer currently supports dissolve only, and the planner does not create the overlap needed to apply one. The UI labels the section “preview only.”
+
+
+### Visual narrative evidence validation
+
+Before composing a role-aware sequence, CreativeDecisionPlanner now checks the coverage and diversity of frame-level narrative-role suggestions. It emits explicit preview warnings for partially matched scenes, fewer than two distinct non-unspecified roles, and missing opening/ending roles. It never synthesizes missing roles or claims a verified story arc. Existing preview warning rendering surfaces these messages; no timeline mutation or render behavior is added.

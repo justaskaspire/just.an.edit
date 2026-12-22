@@ -58,17 +58,40 @@ class OpenRouterVisionProvider(VisionAIProvider):
         # Frame IDs are either present for every submitted thumbnail or absent
         # for every thumbnail (legacy timestamp-only matching). Mixed identity
         # modes are ambiguous, so reject them before any image is transmitted.
-        frame_id_presence = [bool(frame.frame_id) for frame in frames]
+        frame_ids = [frame.frame_id for frame in frames]
+        if any(frame_id is not None and not isinstance(frame_id, str) for frame_id in frame_ids):
+            raise AIProviderError("Storyboard frame IDs must be strings.")
+        frame_id_presence = [
+            isinstance(frame_id, str) and bool(frame_id.strip())
+            for frame_id in frame_ids
+        ]
         if any(frame_id_presence) and not all(frame_id_presence):
             raise AIProviderError(
                 "Storyboard frame IDs must be supplied for every frame or none."
             )
         if all(frame_id_presence):
-            frame_ids = [frame.frame_id for frame in frames]
-            if any(not isinstance(frame_id, str) for frame_id in frame_ids):
-                raise AIProviderError("Storyboard frame IDs must be strings.")
             if len(set(frame_ids)) != len(frame_ids):
                 raise AIProviderError("Submitted storyboard frame IDs must be unique.")
+        else:
+            # Timestamp-only legacy matching is safe only when each submitted
+            # timestamp has a non-overlapping +/-50ms response-matching window.
+            timestamps = [frame.timestamp_seconds for frame in frames]
+            for timestamp in timestamps:
+                if (
+                    not isinstance(timestamp, (int, float))
+                    or isinstance(timestamp, bool)
+                    or not math.isfinite(timestamp)
+                    or timestamp < 0
+                ):
+                    raise AIProviderError("A storyboard thumbnail has an invalid timestamp.")
+            for index, timestamp in enumerate(timestamps):
+                if any(
+                    abs(timestamp - other) <= 0.1
+                    for other in timestamps[index + 1:]
+                ):
+                    raise AIProviderError(
+                        "Timestamp-only storyboard frames must have distinct, non-overlapping timestamps."
+                    )
 
         content: list[dict[str, object]] = [{
             "type": "text",

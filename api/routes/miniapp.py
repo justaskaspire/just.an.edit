@@ -1,6 +1,7 @@
 """Authenticated API endpoints used by the Telegram Mini App."""
 
 import asyncio
+from dataclasses import replace
 from typing import Literal
 from uuid import UUID
 
@@ -484,8 +485,14 @@ async def preview_ai_plan(
                 media_path,
                 [scene.keyframe_seconds for scene in storyboard.scenes],
             )
+            # Asset UUID + source timestamp disambiguates identical timestamps across videos.
+            keyframes = [
+                replace(item, frame_id=f"{asset.id}:{item.timestamp_seconds:.3f}")
+                for item in keyframes
+            ]
             storyboard_data["keyframes"] = [
                 {
+                    "frame_id": item.frame_id,
                     "timestamp_seconds": item.timestamp_seconds,
                     "mime_type": item.mime_type,
                     "data_base64": item.data_base64,

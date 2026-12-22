@@ -5,6 +5,7 @@ media processing, database access, or FFmpeg command execution.
 """
 
 from datetime import datetime, timezone
+import math
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
@@ -115,6 +116,8 @@ class Clip(DomainModel):
     def validate_source_range(self) -> "Clip":
         if self.source_out <= self.source_in:
             raise ValueError("source_out must be greater than source_in")
+        if not math.isfinite(self.source_duration) or not math.isfinite(self.timeline_duration):
+            raise ValueError("Clip source and timeline durations must be finite")
         if self.audio_fade_in_seconds + self.audio_fade_out_seconds > self.timeline_duration + 1e-9:
             raise ValueError("Audio fade durations cannot exceed the clip timeline duration")
         return self
@@ -179,6 +182,9 @@ class Timeline(DomainModel):
         if len(track_ids) != len(set(track_ids)):
             raise ValueError("Timeline track IDs must be unique")
         clips = [clip for track in self.tracks for clip in track.clips]
+        for clip in clips:
+            if not math.isfinite(clip.timeline_start + clip.timeline_duration):
+                raise ValueError("Clip timeline end must be finite")
         clip_ids = [clip.id for clip in clips]
         if len(clip_ids) != len(set(clip_ids)):
             raise ValueError("Timeline clip IDs must be unique")

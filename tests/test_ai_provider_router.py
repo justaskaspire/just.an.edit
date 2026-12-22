@@ -123,3 +123,35 @@ def test_execute_reports_when_no_free_route_exists():
 
 def test_route_unavailable_is_an_explicit_fallback_signal():
     assert issubclass(FreeQuotaExceeded, ProviderRouteUnavailable)
+
+def test_execute_falls_back_on_temporary_route_unavailability():
+    router = ProviderRouter([
+        target("openrouter", "openrouter/free", Capability.TEXT),
+        target("cloudflare_workers_ai", "@cf/zai-org/glm-4.7-flash", Capability.TEXT),
+    ])
+    attempted = []
+
+    async def operation(route):
+        attempted.append(route.provider_id)
+        if route.provider_id == "openrouter":
+            raise ProviderRouteUnavailable("temporary outage")
+        return "cloudflare result"
+
+    assert asyncio.run(router.execute(Capability.TEXT, operation)) == "cloudflare result"
+    assert attempted == ["openrouter", "cloudflare_workers_ai"]
+
+
+def test_execute_stops_after_all_free_routes_are_unavailable():
+    router = ProviderRouter([
+        target("openrouter", "openrouter/free", Capability.TEXT),
+        target("cloudflare_workers_ai", "@cf/zai-org/glm-4.7-flash", Capability.TEXT),
+    ])
+    attempted = []
+
+    async def operation(route):
+        attempted.append(route.provider_id)
+        raise ProviderRouteUnavailable("temporary outage")
+
+    with pytest.raises(AIProviderError, match="All eligible zero-cost providers were unavailable"):
+        asyncio.run(router.execute(Capability.TEXT, operation))
+    assert attempted == ["openrouter", "cloudflare_workers_ai"]

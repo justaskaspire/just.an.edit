@@ -235,3 +235,21 @@ def test_timeline_generator_rejects_boolean_frame_rate():
     intent = InstructionInterpreter().interpret("Make a video")
     with pytest.raises(ValueError, match="Timeline frame rate"):
         TimelineGenerator().generate(project_id, [video], intent, frame_rate=True)
+
+
+def test_timeline_generator_does_not_invent_unknown_audio_duration():
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="clip.mp4", storage_key="clip.mp4", size_bytes=10,
+        duration_seconds=5,
+    )
+    audio = MediaAsset(
+        project_id=project_id, kind=MediaKind.AUDIO,
+        original_filename="unknown.mp3", storage_key="unknown.mp3", size_bytes=10,
+        duration_seconds=5,
+    ).model_copy(update={"duration_seconds": None})
+    intent = InstructionInterpreter().interpret("Make a video with background music")
+    plan = TimelineGenerator().generate(project_id, [video, audio], intent)
+    assert all(track.kind != TrackKind.AUDIO for track in plan.timeline.tracks)
+    assert any(w.code == "missing_audio_duration" for w in plan.warnings)

@@ -394,6 +394,7 @@ async def preview_ai_plan(
     from ai.media_analyzer import MediaAnalyzer
     from ai.timeline_generator import TimelineGenerator
     from ai.scene_analyzer import SceneAnalyzer, SceneAnalysisError
+    from ai.motion_activity_analyzer import MotionActivityAnalyzer, MotionAnalysisError
     from ai.storyboard import StoryboardGenerator
     from ai.keyframe_extractor import KeyframeExtractor, KeyframeExtractionError
     from ai.providers.base import AIProviderError
@@ -480,6 +481,32 @@ async def preview_ai_plan(
             )
             storyboard_models.append(storyboard)
             storyboard_data = storyboard.model_dump(mode="json")
+            try:
+                motion_activity = await asyncio.to_thread(
+                    MotionActivityAnalyzer().analyze_scenes,
+                    media_path,
+                    storyboard.scenes,
+                )
+                storyboard_data["motion_activity"] = [
+                    {
+                        "start_seconds": item.start_seconds,
+                        "end_seconds": item.end_seconds,
+                        "sample_count": item.sample_count,
+                        "mean_activity": item.mean_activity,
+                        "peak_activity": item.peak_activity,
+                        "level": item.level,
+                    }
+                    for item in motion_activity
+                ]
+                if not motion_activity:
+                    scene_warnings.append(
+                        f"No usable local motion samples were available for {asset.original_filename}."
+                    )
+            except (MotionAnalysisError, OSError, ValueError) as exc:
+                storyboard_data["motion_activity"] = []
+                scene_warnings.append(
+                    f"Local motion analysis unavailable for {asset.original_filename}: {str(exc)[:160]}"
+                )
             keyframes = await asyncio.to_thread(
                 keyframe_extractor.extract,
                 media_path,

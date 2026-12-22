@@ -1,7 +1,7 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption work in progress; Phase 7 AI planning foundation in progress, with consent-gated text/visual planning and 315 passing CI tests on the latest verified implementation checkpoint  
+**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption work in progress; Phase 7 bounded review-only AI planning milestone complete, with consent-gated text/visual planning and 332 passing CI tests plus a successful Mini App production build  
 **Repository:** `justaskaspire/just.an.edit`  
 **Phase 6 baseline branch:** `feature/audio-captions`  
 **Phase 7 working branch:** `feature/ai-editing-brain`
@@ -53,7 +53,7 @@ The editor must follow the user's creative direction. AI should make routine dec
 
 ## 3. AI editing brain
 
-The AI planner should be modular. Its responsibilities are separated so that analysis, creative decisions, and rendering do not become one opaque operation. The current Phase 7 milestone adds a deterministic, review-only shot proposal from detected storyboard scenes, requested pace, and target duration. It is an initial editing-director foundation, not semantic story understanding and not an applied timeline edit.
+The AI planner should be modular. Its responsibilities are separated so that analysis, creative decisions, and rendering do not become one opaque operation. The completed Phase 7 milestone adds a deterministic, review-only shot proposal from detected storyboard scenes, requested pace, and target duration, supported by consent-gated optional text/vision analysis and local technical/audio/motion evidence. It is a bounded editing-director foundation, not semantic story understanding and not an applied timeline edit. The milestone is closed at this explicitly limited boundary; semantic narrative understanding and applying approved proposals to the editable timeline remain future work.
 
 | Component | Responsibility |
 |---|---|

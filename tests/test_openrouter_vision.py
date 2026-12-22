@@ -154,7 +154,7 @@ def test_provider_rejects_infinite_timestamp_from_loose_response_model(monkeypat
             return FakeResponse()
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode())
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode())
     with pytest.raises(AIProviderError, match="invalid frame timestamp"):
         asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
             instruction="Describe this",

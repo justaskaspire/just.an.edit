@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import TypeVar
 
 import httpx
@@ -28,8 +29,8 @@ class OpenAICompatibleTextProvider(AIProvider):
             raise ValueError(f"{self.provider_label} API key is required.")
         if not model.strip():
             raise ValueError("A model ID is required.")
-        if timeout_seconds <= 0 or timeout_seconds > 60:
-            raise ValueError("timeout_seconds must be greater than 0 and at most 60.")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0 or timeout_seconds > 60:
+            raise ValueError("timeout_seconds must be finite, greater than 0, and at most 60.")
         self.api_key = api_key.strip()
         self.model = model.strip()
         self.timeout_seconds = timeout_seconds

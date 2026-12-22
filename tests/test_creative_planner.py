@@ -602,3 +602,86 @@ def test_audio_alignment_ignores_invalid_markers_and_never_reuses_one_marker():
     assert len(plan.audio_cut_suggestions) == 1
     assert plan.audio_cut_suggestions[0].after_shot_index == 1
     assert any(item.code == "partial_audio_alignment" for item in plan.warnings)
+
+
+
+def test_local_motion_evidence_applies_only_a_small_explicit_pacing_adjustment():
+    storyboard = make_storyboard(duration=12, boundaries=(3, 8))
+    baseline = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+    )
+    motion = {
+        (storyboard.asset_id, scene.index): {
+            "level": "high",
+            "sample_count": 8,
+        }
+        for scene in storyboard.scenes
+    }
+    adjusted = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+        motion_activity_by_scene=motion,
+    )
+
+    assert [shot.duration_seconds for shot in baseline.decisions] == [2.5, 2.5, 2.5]
+    assert [shot.duration_seconds for shot in adjusted.decisions] == [2.25, 2.25, 2.25]
+    assert [shot.motion_activity_level for shot in adjusted.decisions] == ["high"] * 3
+    assert [shot.motion_sample_count for shot in adjusted.decisions] == [8] * 3
+    assert all("weak pacing signal only" in shot.rationale for shot in adjusted.decisions)
+    assert "not action recognition" in adjusted.method_note
+
+
+def test_low_motion_evidence_slightly_lengthens_pacing_without_exceeding_scene_bounds():
+    storyboard = make_storyboard(duration=12, boundaries=(3, 8))
+    motion = {
+        (storyboard.asset_id, scene.index): {
+            "level": "low",
+            "sample_count": 5,
+        }
+        for scene in storyboard.scenes
+    }
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+        motion_activity_by_scene=motion,
+    )
+
+    assert [shot.duration_seconds for shot in plan.decisions] == [2.625, 2.625, 2.625]
+    for shot, scene in zip(plan.decisions, storyboard.scenes):
+        assert scene.start_seconds <= shot.source_in_seconds
+        assert shot.source_out_seconds <= scene.end_seconds
+
+
+def test_sparse_motion_samples_do_not_change_baseline_pacing():
+    storyboard = make_storyboard(duration=12, boundaries=(3, 8))
+    motion = {
+        (storyboard.asset_id, scene.index): {
+            "level": "high",
+            "sample_count": 2,
+        }
+        for scene in storyboard.scenes
+    }
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+        motion_activity_by_scene=motion,
+    )
+
+    assert [shot.duration_seconds for shot in plan.decisions] == [2.5, 2.5, 2.5]
+    assert all(shot.motion_activity_level is None for shot in plan.decisions)
+    assert any(warning.code == "insufficient_motion_evidence" for warning in plan.warnings)
+
+
+def test_no_motion_signal_preserves_existing_decisions():
+    storyboard = make_storyboard(duration=12, boundaries=(3, 8))
+    intent = EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST)
+    without_signal = CreativeDecisionPlanner().plan([storyboard], intent)
+    with_empty_signal = CreativeDecisionPlanner().plan(
+        [storyboard], intent, motion_activity_by_scene={}
+    )
+
+    assert [shot.model_dump() for shot in without_signal.decisions] == [
+        shot.model_dump() for shot in with_empty_signal.decisions
+    ]
+    assert without_signal.estimated_duration_seconds == with_empty_signal.estimated_duration_seconds

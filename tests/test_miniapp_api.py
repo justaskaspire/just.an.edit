@@ -505,41 +505,6 @@ def test_owner_can_preview_ai_plan_without_saving_or_rendering(tmp_path):
     assert jobs == []
 
 
-def test_ai_text_provider_is_not_called_without_explicit_opt_in(tmp_path, monkeypatch):
-    from ai.editor_brain import AIEditingBrain
-
-    async def forbidden(*args, **kwargs):
-        raise AssertionError("Text AI provider must not be called without explicit opt-in")
-
-    monkeypatch.setattr(AIEditingBrain, "interpret", forbidden)
-    headers = {"Authorization": f"tma {signed_init_data()}"}
-    with make_client(tmp_path) as client:
-        client.app.state.runtime.settings.bot_token = BOT_TOKEN
-        project = client.post(
-            "/api/miniapp/projects", json={"title": "No text AI consent"}, headers=headers
-        ).json()
-        project_id = __import__("uuid").UUID(project["id"])
-        client.app.state.runtime.database.save_media_asset(MediaAsset(
-            project_id=project_id,
-            kind=MediaKind.VIDEO,
-            original_filename="clip.mp4",
-            storage_key=f"projects/{project_id}/media/clip.mp4",
-            size_bytes=100,
-            duration_seconds=6,
-        ))
-        response = client.post(
-            f"/api/miniapp/projects/{project['id']}/ai/plan",
-            json={"instruction": "Make a cinematic montage"},
-            headers=headers,
-        )
-
-    assert response.status_code == 200
-    assert response.json()["ai_planning_requested"] is False
-    assert response.json()["ai_provider_used"] is None
-    assert response.json()["saved"] is False
-    assert response.json()["render_started"] is False
-
-
 def test_ai_plan_preview_requires_owner_authentication(tmp_path):
     with make_client(tmp_path) as client:
         client.app.state.runtime.settings.bot_token = BOT_TOKEN
@@ -656,13 +621,18 @@ def test_ai_plan_ai_opt_in_without_configured_provider_uses_local_fallback(tmp_p
     assert data["render_started"] is False
 
 
-def test_ai_visual_analysis_is_off_by_default_and_never_instantiates_provider(tmp_path, monkeypatch):
+def test_ai_providers_are_not_called_without_explicit_opt_in(tmp_path, monkeypatch):
+    from ai.editor_brain import AIEditingBrain
     from ai.providers.openrouter_vision import OpenRouterVisionProvider
 
-    def forbidden(*args, **kwargs):
+    async def forbidden_text(*args, **kwargs):
+        raise AssertionError("Text AI provider must not be called without explicit opt-in")
+
+    def forbidden_vision(*args, **kwargs):
         raise AssertionError("Vision provider must not be constructed without explicit opt-in")
 
-    monkeypatch.setattr(OpenRouterVisionProvider, "__init__", forbidden)
+    monkeypatch.setattr(AIEditingBrain, "interpret", forbidden_text)
+    monkeypatch.setattr(OpenRouterVisionProvider, "__init__", forbidden_vision)
     headers = {"Authorization": f"tma {signed_init_data()}"}
     with make_client(tmp_path) as client:
         client.app.state.runtime.settings.bot_token = BOT_TOKEN

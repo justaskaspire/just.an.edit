@@ -245,3 +245,5 @@ The AI preview now measures coarse frame-to-frame luminance differences locally 
 - The 0.50 cutoff is an explicit conservative engineering heuristic, not a statistically calibrated confidence threshold.
 - When story-relevance and visual-interest scores for one frame differ by at least 0.50, the combined visual score is withheld and a warning is shown; the planner does not average away a large disagreement.
 - These safeguards do not prove that higher-confidence observations are correct. All model-provided descriptions, roles, and scores remain subjective suggestions for human review.
+
+- **Tentative continuity variance check:** within one source video and one model-assigned continuity group, differing non-empty activity or setting descriptions now produce a review warning. The planner does not assume the group is wrong, claim the observations are contradictory facts, or automatically split/reorder shots. Real scenes can change over time.

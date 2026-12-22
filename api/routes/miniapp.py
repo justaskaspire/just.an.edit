@@ -1,5 +1,6 @@
 """Authenticated API endpoints used by the Telegram Mini App."""
 
+import asyncio
 from typing import Literal
 from uuid import UUID
 
@@ -386,6 +387,9 @@ async def preview_ai_plan(
     from ai.instruction_interpreter import InstructionInterpreter
     from ai.media_analyzer import MediaAnalyzer
     from ai.timeline_generator import TimelineGenerator
+    from ai.scene_analyzer import SceneAnalyzer, SceneAnalysisError
+    from ai.storyboard import StoryboardGenerator
+    from core.services.media_storage import MediaStorageError
 
     runtime = _runtime(request)
     project = runtime.project_manager.get_project(project_id)
@@ -404,9 +408,47 @@ async def preview_ai_plan(
         )
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    # Run deeper scene analysis only for a small number of real video files.
+    # Missing files and FFmpeg failures become visible warnings, not API failures.
+    storyboards = []
+    scene_warnings = []
+    scene_analyzer = SceneAnalyzer(timeout_seconds=12, max_boundaries=40)
+    storyboard_generator = StoryboardGenerator(max_scenes_per_asset=12)
+    analyzed_videos = 0
+    for asset in assets:
+        if asset.kind.value != "video" or not asset.duration_seconds:
+            continue
+        if analyzed_videos >= 2:
+            scene_warnings.append(
+                "Scene analysis is limited to the first two videos per preview."
+            )
+            break
+        analyzed_videos += 1
+        try:
+            media_path = runtime.media_storage.resolve(asset.storage_key)
+            if not media_path.is_file():
+                scene_warnings.append(
+                    f"Scene analysis skipped for {asset.original_filename}: stored media file is missing."
+                )
+                continue
+            boundaries = await asyncio.to_thread(scene_analyzer.analyze, media_path)
+            storyboard = storyboard_generator.generate(
+                asset.id,
+                asset.original_filename,
+                asset.duration_seconds,
+                boundaries,
+            )
+            storyboards.append(storyboard.model_dump(mode="json"))
+        except (SceneAnalysisError, MediaStorageError, OSError, ValueError) as exc:
+            scene_warnings.append(
+                f"Scene analysis unavailable for {asset.original_filename}: {str(exc)[:180]}"
+            )
+
     return {
         "plan": plan.model_dump(mode="json"),
         "media_analysis": [item.model_dump(mode="json") for item in analysis],
+        "storyboards": storyboards,
+        "scene_analysis_warnings": scene_warnings,
         "saved": False,
         "render_started": False,
     }

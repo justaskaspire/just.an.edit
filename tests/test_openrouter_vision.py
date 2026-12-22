@@ -114,7 +114,7 @@ def test_provider_rejects_visual_analysis_for_unsubmitted_frame_timestamp(monkey
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
     frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode())
-    with pytest.raises(AIProviderError, match="unrequested frame timestamp"):
+    with pytest.raises(AIProviderError, match="unrequested or duplicate frame timestamp"):
         asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
             instruction="Describe this",
             frames=[frame],

@@ -450,6 +450,7 @@ async def preview_ai_plan(
     # Missing files and FFmpeg failures become visible warnings, not API failures.
     storyboards = []
     storyboard_models = []
+    motion_activity_by_scene = {}
     scene_warnings = []
     scene_analyzer = SceneAnalyzer(timeout_seconds=12, max_boundaries=40)
     storyboard_generator = StoryboardGenerator(max_scenes_per_asset=12)
@@ -487,6 +488,8 @@ async def preview_ai_plan(
                     media_path,
                     storyboard.scenes,
                 )
+                for scene, measurement in zip(storyboard.scenes, motion_activity):
+                    motion_activity_by_scene[(asset.id, scene.index)] = measurement
                 storyboard_data["motion_activity"] = [
                     {
                         "start_seconds": item.start_seconds,
@@ -604,6 +607,7 @@ async def preview_ai_plan(
     creative_decisions = CreativeDecisionPlanner().plan(
         storyboard_models, intent, visual_analysis=visual_analysis,
         audio_energy_markers=audio_energy_markers,
+        motion_activity_by_scene=motion_activity_by_scene,
     )
 
     return {

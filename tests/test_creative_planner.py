@@ -261,3 +261,60 @@ def test_continuity_group_is_carried_to_matching_shot_only():
     by_scene = {item.scene_index: item for item in plan.decisions}
     assert by_scene[first.index].continuity_group == "red-jacket-park"
     assert by_scene[second.index].continuity_group is None
+
+
+def test_transition_advice_is_conservative_for_normal_pace():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a montage", pace=Pace.NORMAL),
+    )
+    suggestion = plan.transition_suggestions[0]
+    assert suggestion.kind == "cut"
+    assert suggestion.duration_seconds == 0
+    assert suggestion.requires_overlap is False
+    assert "compatibility is unknown" in suggestion.rationale
+
+
+def test_slow_pace_suggests_preview_only_dissolve_when_no_shared_visual_group():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a calm montage", pace=Pace.SLOW),
+    )
+    suggestion = plan.transition_suggestions[0]
+    assert suggestion.kind == "dissolve"
+    assert suggestion.duration_seconds == 0.5
+    assert suggestion.requires_overlap is True
+    assert "not a measured visual-compatibility result" in suggestion.rationale
+
+
+def test_same_tentative_visual_group_prefers_cut_even_at_slow_pace():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="Person in a park",
+                confidence=0.8,
+                continuity_group="park-subject",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Same apparent person and setting",
+                confidence=0.8,
+                continuity_group="park-subject",
+            ),
+        ],
+        overall_summary="Two frames with a tentative shared visual label.",
+    )
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a calm sequence", pace=Pace.SLOW),
+        visual_analysis=visual,
+    )
+    assert plan.transition_suggestions[0].kind == "cut"
+    assert plan.transition_suggestions[0].requires_overlap is False

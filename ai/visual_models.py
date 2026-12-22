@@ -21,6 +21,7 @@ class VisualFrameAnalysis(BaseModel):
     story_relevance_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     visual_interest_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     suggested_role: Literal["opening", "development", "transition", "ending", "unspecified"] = "unspecified"
+    continuity_group: str | None = Field(default=None, min_length=1, max_length=60)
     uncertainty_notes: list[str] = Field(default_factory=list, max_length=8)
 
 

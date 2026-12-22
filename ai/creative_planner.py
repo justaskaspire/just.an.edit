@@ -313,7 +313,7 @@ class CreativeDecisionPlanner:
             trimmed = selected_duration + 1e-9 < scene_duration
             if trimmed:
                 rationale = (
-                    f"Trimmed to a {motion_pace_target:.1f}s {intent.pace.value}-pace guideline "
+                    f"Trimmed to a {motion_pace_target:.1f}s {intent.pace.value}-pace role guideline "
                     "and centered the range around the representative keyframe."
                 )
             else:

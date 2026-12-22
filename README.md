@@ -56,7 +56,7 @@ This is the intended architecture, not a claim that these components have alread
 | 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified; user confirmed single-clip and two-clip renders; CI passed |
 | 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed the Mini App loads on the tested host |
 | 6 | Audio & Captions | Original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | 🟡 In progress — audio mixing and timed caption implementation; 106 tests pass and Mini App build succeeds |
-| 7 | AI Editing Brain | Instruction interpretation, media analysis, creative planning, and structured timeline generation. | 🟡 In progress — deterministic planner, storyboard/keyframes, four-provider free-only text router, consent-gated OpenRouter vision, review-only pace-aware shot proposals, and timeline/visual validation hardening; creative-planner CI verification is running |
+| 7 | AI Editing Brain | Instruction interpretation, media analysis, creative planning, and structured timeline generation. | 🟡 In progress — deterministic planner, storyboard/keyframes, four-provider free-only text router, consent-gated OpenRouter vision, review-only shot sequencing, role/visual/motion pacing, local audio-energy and motion analysis, cut/transition suggestions, and validation hardening. Latest CI `51111879023` failed 1 rationale-length assertion (276 passed); Mini App build passed. Fix is the next task. |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Effects, color grading, keyframes, and richer creative tools. | ⚪ Not started |
 | 10 | Optimization & Release | Render reuse, resource monitoring, quality checks, recovery, security, testing, and release readiness. | ⚪ Not started |
@@ -88,6 +88,23 @@ The `feature/timeline-system` branch delivered:
 - A mobile-first React/TypeScript Mini App with project/media views, video/image tracks, clip selection, touch drag/trim, split/delete, zoom, frame-aware editing, and dissolve creation/deletion controls.
 
 GitHub Actions verified the Python tests, FFmpeg integration tests, and frontend build on the Phase 5 branch. The user deployed the branch to Fadehost and confirmed that the Mini App loads. The live Fadehost timeline-render path has not been separately confirmed. Audio rendering and captions are intentionally Phase 6 work. Only the currently implemented dissolve layout is supported; broader transition types/layouts remain future work.
+
+### Phase 7 current checkpoint — 22 December 2026
+
+**Working branch:** `feature/ai-editing-brain`  
+**Latest branch commit:** `5fae0cc85ead69669f774d53760bdcd69ae4eb5f` — `Keep motion tie-break rationale within limit`.
+
+The current Phase 7 preview can combine deterministic instruction interpretation, technical media metadata, scene/storyboard/keyframe evidence, optional consent-gated OpenRouter visual descriptions, role-aware shot sequencing, visual-score ranking, local motion measurements, local audio-energy candidates, and preview-only cut/transition suggestions. Motion is only a cautious pacing signal and an equal-visual-score tie-breaker; visual score remains primary. Audio energy peaks are not confirmed beats. All recommendations remain review-only: no timeline mutation, save, or render is performed by the AI preview.
+
+**Latest CI check:** GitHub Actions run `51111879023` on commit `5fae0cc` completed with failure. The Mini App production build succeeded. Python tests reported **276 passed, 1 failed**. The failing test is `test_motion_breaks_only_equal_visual_score_ties_within_same_role`: the required rationale sentence is still truncated because the complete rationale is limited to 240 characters. The first attempted shortening did not resolve the limit. Do not treat this commit as green.
+
+**Next session — resume here:**
+1. Fix the rationale construction so the key motion tie-break explanation is preserved within the 240-character field (or move that explanation into a separately validated field).
+2. Add/adjust a regression test for the length boundary and required explanation.
+3. Run GitHub Actions and verify both the Python suite and Mini App production build pass.
+4. Only after green CI, continue Phase 7 improvements.
+
+**Provider and safety state:** The initial testing set remains Groq, OpenRouter, Google Gemini, and Cloudflare Workers AI; this is not a permanent provider limit. The project remains strictly $0-only, with no paid fallback. No provider credentials are configured on hosting and no live provider calls or external media transmissions have been confirmed. Text and visual analysis require separate explicit consent. No merge or deployment has been performed for this checkpoint.
 
 ### Phase 7 implementation notes
 

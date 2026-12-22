@@ -105,18 +105,37 @@ class CreativeDecisionPlanner:
     ) -> CreativeDecisionPlan:
         pace_target = self.PACE_TARGET_SECONDS[intent.pace]
         warnings: list[PlanningWarning] = []
+        expected_frame_ids = {
+            f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}"
+            for storyboard in storyboards
+            for scene in storyboard.scenes
+        }
         visual_by_frame_id = {}
         low_confidence_frame_count = 0
+        unknown_visual_frame_count = 0
+        duplicate_visual_frame_ids: set[str] = set()
         if visual_analysis is not None:
-            eligible_frames = {}
+            candidate_frames = {}
             for frame in visual_analysis.frames:
                 if not frame.frame_id:
+                    continue
+                if frame.frame_id not in expected_frame_ids:
+                    unknown_visual_frame_count += 1
+                    continue
+                if frame.frame_id in candidate_frames:
+                    duplicate_visual_frame_ids.add(frame.frame_id)
+                    continue
+                candidate_frames[frame.frame_id] = frame
+
+            # Ambiguous duplicate references are excluded entirely. Choosing one
+            # would silently trust whichever response happened to appear first.
+            for frame_id, frame in candidate_frames.items():
+                if frame_id in duplicate_visual_frame_ids:
                     continue
                 if frame.confidence < self.MIN_VISUAL_CONFIDENCE_FOR_PLANNING:
                     low_confidence_frame_count += 1
                     continue
-                eligible_frames[frame.frame_id] = frame
-            visual_by_frame_id = eligible_frames
+                visual_by_frame_id[frame_id] = frame
 
         scene_items = []
         conflicting_score_count = 0
@@ -153,6 +172,22 @@ class CreativeDecisionPlanner:
                     f"{low_confidence_frame_count} visual frame(s) reported confidence below "
                     f"{self.MIN_VISUAL_CONFIDENCE_FOR_PLANNING:.2f}; those frames were excluded "
                     "from role ranking, visual scoring, diversity, and continuity suggestions."
+                ),
+            ))
+        if unknown_visual_frame_count:
+            warnings.append(PlanningWarning(
+                code="unknown_visual_frame_reference",
+                message=(
+                    f"{unknown_visual_frame_count} visual frame result(s) referenced an ID that "
+                    "does not belong to this preview's storyboard; those results were ignored."
+                ),
+            ))
+        if duplicate_visual_frame_ids:
+            warnings.append(PlanningWarning(
+                code="duplicate_visual_frame_reference",
+                message=(
+                    f"{len(duplicate_visual_frame_ids)} storyboard frame ID(s) had duplicate "
+                    "visual results; all results for those IDs were ignored as ambiguous."
                 ),
             ))
         if conflicting_score_count:

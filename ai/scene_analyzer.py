@@ -58,6 +58,7 @@ class SceneAnalyzer:
             "-i", str(path),
             "-vf", filter_graph,
             "-an",
+            "-frames:v", str(self.max_boundaries),
             "-f", "null",
             "-",
         ]

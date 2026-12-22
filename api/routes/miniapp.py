@@ -398,6 +398,7 @@ async def preview_ai_plan(
     from ai.providers.base import AIProviderError
     from ai.providers.openrouter_vision import OpenRouterVisionProvider
     from ai.visual_models import StoryboardVisualAnalysis
+    from ai.creative_planner import CreativeDecisionPlanner
     from core.services.media_storage import MediaStorageError
 
     runtime = _runtime(request)
@@ -446,6 +447,7 @@ async def preview_ai_plan(
     # Run deeper scene analysis only for a small number of real video files.
     # Missing files and FFmpeg failures become visible warnings, not API failures.
     storyboards = []
+    storyboard_models = []
     scene_warnings = []
     scene_analyzer = SceneAnalyzer(timeout_seconds=12, max_boundaries=40)
     storyboard_generator = StoryboardGenerator(max_scenes_per_asset=12)
@@ -475,6 +477,7 @@ async def preview_ai_plan(
                 asset.duration_seconds,
                 boundaries,
             )
+            storyboard_models.append(storyboard)
             storyboard_data = storyboard.model_dump(mode="json")
             keyframes = await asyncio.to_thread(
                 keyframe_extractor.extract,
@@ -533,8 +536,13 @@ async def preview_ai_plan(
                     f"Visual AI is unavailable: {str(exc)[:180]}"
                 )
 
+    creative_decisions = CreativeDecisionPlanner().plan(
+        storyboard_models, intent, visual_analysis=visual_analysis,
+    )
+
     return {
         "plan": plan.model_dump(mode="json"),
+        "creative_decisions": creative_decisions.model_dump(mode="json"),
         "media_analysis": [item.model_dump(mode="json") for item in analysis],
         "storyboards": storyboards,
         "scene_analysis_warnings": scene_warnings,

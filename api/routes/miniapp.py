@@ -397,6 +397,7 @@ async def preview_ai_plan(
     from ai.motion_activity_analyzer import MotionActivityAnalyzer, MotionAnalysisError
     from ai.storyboard import StoryboardGenerator
     from ai.keyframe_extractor import KeyframeExtractor, KeyframeExtractionError
+    from ai.frame_selection import select_balanced_keyframes
     from ai.providers.base import AIProviderError
     from ai.providers.openrouter_vision import OpenRouterVisionProvider
     from ai.visual_models import StoryboardVisualAnalysis
@@ -456,7 +457,7 @@ async def preview_ai_plan(
     storyboard_generator = StoryboardGenerator(max_scenes_per_asset=12)
     keyframe_extractor = KeyframeExtractor(timeout_seconds=4, max_thumbnails=6)
     analyzed_videos = 0
-    vision_frames = []
+    vision_frame_groups = []
     for asset in assets:
         if getattr(asset.kind, "value", asset.kind) != "video" or not asset.duration_seconds:
             continue
@@ -529,7 +530,7 @@ async def preview_ai_plan(
                 }
                 for item in keyframes
             ]
-            vision_frames.extend(keyframes)
+            vision_frame_groups.append(keyframes)
             if not keyframes:
                 scene_warnings.append(
                     f"No storyboard thumbnails could be extracted for {asset.original_filename}."
@@ -539,6 +540,10 @@ async def preview_ai_plan(
             scene_warnings.append(
                 f"Scene analysis unavailable for {asset.original_filename}: {str(exc)[:180]}"
             )
+
+    # Share the provider's six-frame budget across analyzed videos instead of
+    # letting the first video's thumbnails crowd later assets out.
+    vision_frames = select_balanced_keyframes(vision_frame_groups, max_frames=6)
 
     visual_analysis = None
     visual_analysis_warnings = []

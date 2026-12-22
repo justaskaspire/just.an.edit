@@ -47,6 +47,9 @@ def gemini_provider(**kwargs):
                            free_tier_confirmed=True, paid_billing_enabled=True,
                            approved_model_ids={"gemini-3.8-flash"}),
     lambda: OpenRouterTextProvider(api_key="secret", model="openai/paid-model"),
+    lambda: groq_provider(timeout_seconds=float("nan")),
+    lambda: gemini_provider(timeout_seconds=float("nan")),
+    lambda: OpenRouterTextProvider(api_key="secret", timeout_seconds=float("nan")),
 ])
 def test_adapters_reject_unapproved_or_paid_routes(factory):
     with pytest.raises(ValueError):

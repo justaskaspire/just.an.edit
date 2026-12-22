@@ -206,12 +206,45 @@ class CreativeDecisionPlanner:
         # Flag repeated model wording for human review; wording similarity is not
         # proof that two shots show the same content, so never remove or reorder them.
         description_groups: dict[str, list[tuple[str, int]]] = {}
-        for _, _, storyboard, scene, frame in scene_items:
+        for _, _, storyboard, scene, frame, _ in scene_items:
             if frame is None:
                 continue
             normalized = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", frame.description.lower())).strip()
             if normalized:
                 description_groups.setdefault(normalized, []).append((storyboard.filename, scene.index))
+        # A model-assigned continuity label is only a tentative grouping. If
+        # observations within one asset/group vary, surface that for human review;
+        # do not assume the variation is an error or split/reorder the shots.
+        continuity_observations: dict[tuple[UUID, str], dict[str, set[str]]] = {}
+        for _, _, storyboard, scene, frame, _ in scene_items:
+            if frame is None or not frame.continuity_group:
+                continue
+            key = (storyboard.asset_id, frame.continuity_group)
+            fields = continuity_observations.setdefault(
+                key, {"activity": set(), "setting": set()}
+            )
+            for field in ("activity", "setting"):
+                value = getattr(frame, field)
+                normalized = re.sub(
+                    r"\\s+", " ",
+                    re.sub(r"[^a-z0-9]+", " ", (value or "").lower())
+                ).strip()
+                if normalized:
+                    fields[field].add(normalized)
+        varied_groups = [
+            (key, fields) for key, fields in continuity_observations.items()
+            if any(len(values) > 1 for values in fields.values())
+        ]
+        if varied_groups:
+            warnings.append(PlanningWarning(
+                code="continuity_observation_variance",
+                message=(
+                    f"{len(varied_groups)} tentative continuity group(s) contain differing "
+                    "activity or setting descriptions. This may reflect real scene changes "
+                    "or an unreliable group label; continuity was not assumed as fact."
+                ),
+            ))
+
         repeated_groups = [items for items in description_groups.values() if len(items) > 1]
         if repeated_groups:
             repeated_count = sum(len(items) - 1 for items in repeated_groups)
@@ -291,7 +324,7 @@ class CreativeDecisionPlanner:
                 return None
             return round(sum(comparisons) / len(comparisons), 2)
 
-        for score, _, storyboard, scene, visual_frame in scene_items:
+        for score, _, storyboard, scene, visual_frame, _ in scene_items:
             if len(decisions) >= self.MAX_DECISIONS:
                 warnings.append(PlanningWarning(
                     code="shot_plan_limit",

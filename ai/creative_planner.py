@@ -104,6 +104,7 @@ class CreativeDecisionPlanner:
         motion_activity_by_scene=None,
     ) -> CreativeDecisionPlan:
         pace_target = self.PACE_TARGET_SECONDS[intent.pace]
+        warnings: list[PlanningWarning] = []
         visual_by_frame_id = {}
         low_confidence_frame_count = 0
         if visual_analysis is not None:
@@ -201,7 +202,6 @@ class CreativeDecisionPlanner:
         remaining = intent.target_duration_seconds
         cursor = 0.0
         decisions: list[ShotDecision] = []
-        warnings: list[PlanningWarning] = []
 
         # Flag repeated model wording for human review; wording similarity is not
         # proof that two shots show the same content, so never remove or reorder them.

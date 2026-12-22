@@ -641,6 +641,8 @@ def test_ai_visual_analysis_is_off_by_default_and_never_instantiates_provider(tm
     assert response.status_code == 200
     assert response.json()["visual_analysis_requested"] is False
     assert response.json()["visual_analysis"] is None
+    assert response.json()["creative_decisions"]["decisions"] == []
+    assert any(item["code"] == "no_scene_decisions" for item in response.json()["creative_decisions"]["warnings"])
 
 
 def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, monkeypatch):
@@ -710,6 +712,10 @@ def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, 
     assert response.status_code == 200
     assert response.json()["visual_analysis_requested"] is True
     assert response.json()["visual_analysis"]["overall_summary"] == "Outdoor walking scene."
+    creative = response.json()["creative_decisions"]
+    assert creative["visual_context"] == "Outdoor walking scene."
+    assert len(creative["decisions"]) == 2
+    assert creative["estimated_duration_seconds"] == 6
     assert calls == {"instruction": "Make a calm travel montage", "frame_count": 1}
     assert before == after
     assert jobs == []

@@ -66,7 +66,11 @@ class OpenRouterVisionProvider(VisionAIProvider):
                 "and visual_interest_score (0-1) for visible composition/subject interest. These are "
                 "subjective frame-level estimates, not objective truth. Set suggested_role to opening, "
                 "development, transition, ending, or unspecified only when visually defensible. "
-                "Do not infer motion or events between frames. Mark uncertainty and return JSON matching this schema: "
+                "Do not infer motion or events between frames. For continuity_group, use the same short "
+                "label only when frames visibly share a clearly supported subject, setting, or visual "
+                "setup; otherwise use null. Do not infer personal identity or off-screen continuity. "
+                "Treat group labels as tentative visual matching, not proof that shots belong together. "
+                "Mark uncertainty and return JSON matching this schema: "
                 + json.dumps(response_model.model_json_schema())
                 + "\nEditing instruction: " + instruction[:2000]
             ),

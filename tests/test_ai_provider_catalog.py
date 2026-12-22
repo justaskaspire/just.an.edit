@@ -71,5 +71,5 @@ def test_paid_billing_and_unknown_providers_always_fail_closed():
 def test_catalogue_capabilities_are_typed():
     cloudflare = get_provider_offer("CLOUDFLARE_WORKERS_AI")
     assert cloudflare is not None
-    assert Capability.VISION in cloudflare.capabilities
+    assert cloudflare.capabilities == frozenset({Capability.TEXT})
     assert get_provider_offer("not-a-provider") is None

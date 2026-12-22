@@ -21,6 +21,7 @@ class ShotDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     asset_id: UUID
+    asset_name: str = Field(min_length=1, max_length=255)
     scene_index: int = Field(ge=1)
     source_in_seconds: float = Field(ge=0, allow_inf_nan=False)
     source_out_seconds: float = Field(gt=0, allow_inf_nan=False)
@@ -128,6 +129,7 @@ class CreativeDecisionPlanner:
 
                 decisions.append(ShotDecision(
                     asset_id=storyboard.asset_id,
+                    asset_name=storyboard.filename,
                     scene_index=scene.index,
                     source_in_seconds=source_start,
                     source_out_seconds=source_end,

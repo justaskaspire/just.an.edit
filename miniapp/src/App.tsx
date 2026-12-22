@@ -425,7 +425,7 @@ export default function App() {
               <div><div className="section-kicker">AI EDITING BRAIN</div><h2>Plan this edit</h2></div>
               <span className="count-pill">PREVIEW</span>
             </div>
-            <p className="muted">Describe the result you want. Text planning and visual analysis have separate consent controls. Text planning may use one of the four configured free providers; visual analysis uses OpenRouter only when separately enabled.</p>
+            <p className="muted">Describe the result you want. Text planning and visual analysis have separate consent controls. Text planning is automatically routed to an eligible configured free provider; visual analysis uses OpenRouter only when separately enabled.</p>
             <textarea
               value={aiInstruction}
               onChange={(event) => setAiInstruction(event.target.value)}
@@ -440,7 +440,7 @@ export default function App() {
                 checked={aiConsent}
                 onChange={(event) => setAiConsent(event.target.checked)}
               />
-              <span>I agree to send my instruction and basic technical media details (type, duration, dimensions and audio presence) to the selected AI provider. Video files, photos, thumbnails and filenames are not sent for this text-planning request.</span>
+              <span>I agree to send my instruction and basic technical media details (type, duration, dimensions and audio presence) to an eligible configured free text provider. Video files, photos, thumbnails and filenames are not sent for this text-planning request.</span>
             </label>
             <label className="ai-consent visual-consent">
               <input

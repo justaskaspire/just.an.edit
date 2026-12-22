@@ -86,7 +86,7 @@ class OpenRouterVisionProvider(VisionAIProvider):
                     raise AIProviderError("A storyboard thumbnail has an invalid timestamp.")
             for index, timestamp in enumerate(timestamps):
                 if any(
-                    abs(timestamp - other) <= 0.1
+                    abs(timestamp - other) <= 0.1 + 1e-9
                     for other in timestamps[index + 1:]
                 ):
                     raise AIProviderError(

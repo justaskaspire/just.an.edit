@@ -253,3 +253,35 @@ def test_timeline_generator_does_not_invent_unknown_audio_duration():
     plan = TimelineGenerator().generate(project_id, [video, audio], intent)
     assert all(track.kind != TrackKind.AUDIO for track in plan.timeline.tracks)
     assert any(w.code == "missing_audio_duration" for w in plan.warnings)
+
+
+def test_core_media_and_timeline_models_reject_non_finite_values():
+    from pydantic import ValidationError
+    from core.models import Clip, Timeline
+
+    project_id = uuid4()
+    asset_id = uuid4()
+    with pytest.raises(ValidationError):
+        MediaAsset(
+            project_id=project_id, kind=MediaKind.VIDEO,
+            original_filename="bad.mp4", storage_key="bad.mp4", size_bytes=1,
+            duration_seconds=float("nan"),
+        )
+    with pytest.raises(ValidationError):
+        Clip(
+            asset_id=asset_id, timeline_start=0,
+            source_in=float("nan"), source_out=5,
+        )
+    with pytest.raises(ValidationError):
+        Clip(
+            asset_id=asset_id, timeline_start=0,
+            source_in=0, source_out=float("inf"),
+        )
+    with pytest.raises(ValidationError):
+        Timeline(
+            project_id=project_id, frame_rate=float("nan"),
+        )
+    with pytest.raises(ValidationError):
+        Timeline(
+            project_id=project_id, duration_seconds=float("inf"),
+        )

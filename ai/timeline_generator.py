@@ -105,15 +105,18 @@ class TimelineGenerator:
             if audio_assets:
                 selected_audio = audio_assets[0]
                 audio_duration = selected_audio.duration_seconds
-                if audio_duration is not None and (
-                    not math.isfinite(audio_duration) or audio_duration <= 0
-                ):
+                if audio_duration is None:
+                    warnings.append(PlanningWarning(
+                        code="missing_audio_duration",
+                        message=f"Skipped {selected_audio.original_filename}: its duration is unknown, so a safe source range cannot be planned.",
+                    ))
+                elif not math.isfinite(audio_duration) or audio_duration <= 0:
                     warnings.append(PlanningWarning(
                         code="invalid_audio_duration",
                         message=f"Skipped {selected_audio.original_filename}: audio duration metadata is invalid.",
                     ))
                 else:
-                    source_duration = min(audio_duration if audio_duration is not None else cursor, cursor)
+                    source_duration = min(audio_duration, cursor)
                     if source_duration > 0 and math.isfinite(source_duration):
                         audio_track.clips.append(Clip(
                             asset_id=selected_audio.id,

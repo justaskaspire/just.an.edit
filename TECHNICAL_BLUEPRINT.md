@@ -1,7 +1,7 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption work in progress; Phase 7 AI planning foundation in progress, with consent-gated text/visual planning and 230 passing CI tests  
+**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption work in progress; Phase 7 AI planning foundation in progress, with consent-gated text/visual planning and 287 passing CI tests on the last verified implementation checkpoint  
 **Repository:** `justaskaspire/just.an.edit`  
 **Phase 6 baseline branch:** `feature/audio-captions`  
 **Phase 7 working branch:** `feature/ai-editing-brain`
@@ -298,9 +298,11 @@ just.an.edit/
 - **Python tests:** 287 passed, 1 warning.
 - **Mini App:** TypeScript/Vite production build passed.
 - **Rationale regression:** fixed. The full motion tie-break sentence and weak-evidence caveat are retained within the 240-character `ShotDecision.rationale` limit; the regression test checks both required wording and the length bound.
+- **Asset-scoped continuity:** planner-generated continuity labels are now compared only when adjacent shots come from the same source asset. Reusing the same model label across two different videos no longer suppresses the conservative slow-pace dissolve suggestion. Regression test covers this cross-asset case.
+- **Complete shot rationale:** removed silent slicing of finished rationale strings. Compact text is composed up front, and regression coverage checks that both the motion caveat and full tie-break explanation remain present within the 240-character limit.
 - **Balanced vision sampling:** implemented in `ai/frame_selection.py`. The six-frame OpenRouter budget is selected round-robin across analyzed video assets, preserving per-asset order and preventing the first asset from starving later videos. Unit tests cover balanced, uneven, empty, single-asset, and invalid-budget cases. A Mini App route test confirms two videos receive alternating frames (three each) when both provide enough thumbnails. The maximum remains six frames and the visual-analysis opt-in is unchanged.
 
-**Next development direction:** review the planner's use of visual evidence with balanced source coverage, then choose the next bounded Phase 7 improvement. Keep all AI proposals review-only: no automatic timeline mutation, save, or render.
+**Current validation:** asset-scoped continuity and complete-rationale changes are committed as `62538b4`; CI run `51145930638` is pending/in progress. Once green, continue reviewing visual evidence quality and coverage before choosing the next bounded Phase 7 improvement. Keep all AI proposals review-only: no automatic timeline mutation, save, or render.
 
 The initial provider test set remains Groq, OpenRouter, Google Gemini, and Cloudflare Workers AI; this is a testing scope, not a permanent four-provider ceiling. Maintain the strict $0-only rule: no paid models, paid fallback, payment cards, or hidden charges. Provider account eligibility is not independently verified by configuration flags. No provider credentials have been configured and no live provider requests or external media transmissions have been confirmed. Do not merge or deploy without an explicit request.
 

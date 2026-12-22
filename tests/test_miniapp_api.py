@@ -518,7 +518,15 @@ def test_ai_plan_preview_requires_owner_authentication(tmp_path):
 
 def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monkeypatch):
     from ai.scene_analyzer import SceneBoundary, SceneAnalyzer
+    from ai.keyframe_extractor import KeyframeExtractor, KeyframeThumbnail
 
+    monkeypatch.setattr(
+        KeyframeExtractor,
+        "extract",
+        lambda self, media_path, timestamps: [
+            KeyframeThumbnail(1.0, "image/jpeg", "anBlZw==")
+        ],
+    )
     monkeypatch.setattr(
         SceneAnalyzer,
         "analyze",
@@ -558,6 +566,11 @@ def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monk
     storyboard = response.json()["storyboards"][0]
     assert storyboard["detected_boundaries"] == 2
     assert [scene["keyframe_seconds"] for scene in storyboard["scenes"]] == [1, 3, 5]
+    assert storyboard["keyframes"] == [{
+        "timestamp_seconds": 1.0,
+        "mime_type": "image/jpeg",
+        "data_base64": "anBlZw==",
+    }]
     assert response.json()["saved"] is False
     assert response.json()["render_started"] is False
     assert timeline_after == timeline_before

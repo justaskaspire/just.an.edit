@@ -23,8 +23,7 @@ def target(provider, model, capability, **kwargs):
         model_id=model,
         capabilities=frozenset({capability}),
         adapter=Adapter(provider),
-        account_free_tier_confirmed=(provider == "cloudflare_workers_ai"),
-        **kwargs,
+        **({"account_free_tier_confirmed": provider == "cloudflare_workers_ai"} | kwargs),
     )
 
 

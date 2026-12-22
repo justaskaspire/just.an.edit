@@ -122,3 +122,71 @@ def test_shot_plan_is_bounded_to_24_decisions():
 
     assert len(plan.decisions) == 24
     assert any(item.code == "shot_plan_limit" for item in plan.warnings)
+
+
+def test_visual_scores_reorder_shots_and_keep_asset_scene_mapping():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="A quiet establishing frame",
+                confidence=0.9,
+                story_relevance_score=0.2,
+                visual_interest_score=0.3,
+                suggested_role="development",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="A visually strong subject close-up",
+                confidence=0.8,
+                story_relevance_score=0.9,
+                visual_interest_score=0.8,
+                suggested_role="opening",
+            ),
+        ],
+        overall_summary="Two scenes with different editorial relevance.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Open with the strongest visual"),
+        visual_analysis=visual,
+    )
+
+    assert [item.scene_index for item in plan.decisions] == [second.index, first.index]
+    assert [item.visual_score for item in plan.decisions] == [0.85, 0.25]
+    assert plan.decisions[0].suggested_role == "opening"
+    assert plan.decisions[1].suggested_role == "development"
+    assert plan.decisions[0].asset_id == storyboard.asset_id
+    assert plan.decisions[0].source_in_seconds <= second.keyframe_seconds <= plan.decisions[0].source_out_seconds
+
+
+def test_unscored_scenes_keep_original_order_after_scored_scenes():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Strong frame",
+                confidence=0.8,
+                story_relevance_score=0.9,
+            ),
+        ],
+        overall_summary="Only one frame received a score.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a video"),
+        visual_analysis=visual,
+    )
+
+    assert [item.scene_index for item in plan.decisions] == [second.index, first.index]
+    assert plan.decisions[0].visual_score == 0.9
+    assert plan.decisions[1].visual_score is None

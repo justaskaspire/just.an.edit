@@ -51,7 +51,11 @@ def test_openrouter_requires_explicit_free_route():
 
 
 def test_cloudflare_rejects_known_paid_only_models():
-    assert is_zero_cost_eligible("cloudflare_workers_ai", "@cf/zai-org/glm-4.7-flash")
+    assert not is_zero_cost_eligible("cloudflare_workers_ai", "@cf/zai-org/glm-4.7-flash")
+    assert is_zero_cost_eligible(
+        "cloudflare_workers_ai", "@cf/zai-org/glm-4.7-flash",
+        account_free_tier_confirmed=True,
+    )
     assert not is_zero_cost_eligible("cloudflare_workers_ai", "@cf/meta/unreviewed-model")
     assert not (CLOUDFLARE_FREE_MODELS & CLOUDFLARE_PAID_ONLY_MODELS)
     for model in CLOUDFLARE_PAID_ONLY_MODELS:
@@ -63,6 +67,7 @@ def test_paid_billing_and_unknown_providers_always_fail_closed():
         "cloudflare_workers_ai",
         "@cf/meta/llama-3.1-8b-instruct",
         billing_enabled=True,
+        account_free_tier_confirmed=True,
     )
     assert not is_zero_cost_eligible("unknown", "some-model")
     assert not is_zero_cost_eligible("mistral_api", "mistral-large-latest")

@@ -33,7 +33,9 @@ class KeyframeExtractor:
         max_bytes_per_thumbnail: int = 120_000,
         max_width: int = 320,
     ) -> None:
-        if timeout_seconds <= 0 or max_thumbnails <= 0 or max_bytes_per_thumbnail <= 0:
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be finite and positive")
+        if max_thumbnails <= 0 or max_bytes_per_thumbnail <= 0:
             raise ValueError("extraction limits must be positive")
         if max_width < 64 or max_width > 640:
             raise ValueError("max_width must be between 64 and 640")

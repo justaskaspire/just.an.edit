@@ -29,6 +29,8 @@ class ShotDecision(BaseModel):
     duration_seconds: float = Field(gt=0, allow_inf_nan=False)
     action: Literal["keep_scene", "trim_to_pace"]
     rationale: str = Field(min_length=1, max_length=240)
+    visual_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    suggested_role: Literal["opening", "development", "transition", "ending", "unspecified"] = "unspecified"
 
 
 class CreativeDecisionPlan(BaseModel):
@@ -65,6 +67,35 @@ class CreativeDecisionPlanner:
         visual_analysis=None,
     ) -> CreativeDecisionPlan:
         pace_target = self.PACE_TARGET_SECONDS[intent.pace]
+        visual_by_frame_id = {}
+        if visual_analysis is not None:
+            visual_by_frame_id = {
+                frame.frame_id: frame
+                for frame in visual_analysis.frames
+                if frame.frame_id
+            }
+        scene_items = []
+        original_order = 0
+        for storyboard in storyboards:
+            for scene in storyboard.scenes:
+                frame_id = f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}"
+                frame = visual_by_frame_id.get(frame_id)
+                available_scores = []
+                if frame is not None:
+                    if frame.story_relevance_score is not None:
+                        available_scores.append(frame.story_relevance_score)
+                    if frame.visual_interest_score is not None:
+                        available_scores.append(frame.visual_interest_score)
+                score = sum(available_scores) / len(available_scores) if available_scores else None
+                scene_items.append((score, original_order, storyboard, scene, frame))
+                original_order += 1
+        # Model-scored scenes are ranked first; unscored scenes retain source order.
+        # Python's stable sort preserves original order for equal scores.
+        if any(item[0] is not None for item in scene_items):
+            scene_items.sort(key=lambda item: (item[0] is None, -(item[0] or 0), item[1]))
+            visual_order_applied = True
+        else:
+            visual_order_applied = False
         remaining = intent.target_duration_seconds
         cursor = 0.0
         decisions: list[ShotDecision] = []
@@ -176,7 +207,9 @@ class CreativeDecisionPlanner:
                 "This is a deterministic, review-only proposal. Pace guidelines are initial "
                 "heuristics (fast 2.5s, normal 4s, slow 6s per shot), not universal rules. "
                 "Trims are centered on representative scene keyframes; no story meaning, "
-                "motion quality, or best moment is inferred."
+                "motion quality, or best moment is inferred. When visual scores exist, scenes are "
+                "ranked by the mean of available frame-level relevance/interest scores; this is "
+                "a subjective model suggestion, not an objective quality measure."
             ),
             visual_context=visual_context,
             visual_opportunities=visual_opportunities,

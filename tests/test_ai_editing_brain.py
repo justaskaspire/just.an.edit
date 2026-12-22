@@ -157,3 +157,30 @@ def test_timeline_generator_skips_audio_with_non_finite_duration():
     plan = TimelineGenerator().generate(project_id, [video, audio], intent)
     assert all(track.kind != TrackKind.AUDIO for track in plan.timeline.tracks)
     assert any(w.code == "invalid_audio_duration" for w in plan.warnings)
+
+
+def test_media_analyzer_excludes_non_finite_metadata():
+    project_id = uuid4()
+    asset = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="bad-metadata.mp4", storage_key="bad-metadata.mp4", size_bytes=10,
+        duration_seconds=5, frame_rate=30,
+    ).model_copy(update={"duration_seconds": float("nan"), "frame_rate": float("inf")})
+    result = MediaAnalyzer().analyze([asset])[0]
+    assert result.duration_seconds is None
+    assert result.frame_rate is None
+    assert any("Duration metadata is invalid" in item for item in result.observations)
+    assert any("Frame-rate metadata is invalid" in item for item in result.observations)
+
+
+@pytest.mark.parametrize("bad_frame_rate", [float("nan"), float("inf"), 0, 241])
+def test_timeline_generator_rejects_invalid_timeline_frame_rate(bad_frame_rate):
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="clip.mp4", storage_key="clip.mp4", size_bytes=10,
+        duration_seconds=5,
+    )
+    intent = InstructionInterpreter().interpret("Make a video")
+    with pytest.raises(ValueError, match="Timeline frame rate"):
+        TimelineGenerator().generate(project_id, [video], intent, frame_rate=bad_frame_rate)

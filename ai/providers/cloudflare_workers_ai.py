@@ -29,10 +29,14 @@ class CloudflareWorkersAIProvider(AIProvider):
         account_id: str,
         api_token: str,
         model: str = "@cf/zai-org/glm-4.7-flash",
+        free_plan_confirmed: bool = False,
+        paid_billing_enabled: bool = False,
         timeout_seconds: float = 30,
     ) -> None:
         if not account_id.strip() or not api_token.strip():
             raise ValueError("Cloudflare account ID and API token are required.")
+        if not free_plan_confirmed or paid_billing_enabled:
+            raise ValueError("Confirm the Cloudflare Workers Free plan and disable paid billing first.")
         normalized_model = model.strip()
         if normalized_model not in CLOUDFLARE_FREE_MODELS:
             raise ValueError("Cloudflare model is not on the verified Free model allowlist.")

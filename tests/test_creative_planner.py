@@ -607,6 +607,44 @@ def test_audio_alignment_ignores_invalid_markers_and_never_reuses_one_marker():
 
 
 
+
+def test_out_of_range_motion_samples_cannot_win_visual_score_tie_break():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="First scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Second scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+            ),
+        ],
+        overall_summary="Two equally scored scenes.",
+    )
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a montage"),
+        visual_analysis=visual,
+        motion_activity_by_scene={
+            (storyboard.asset_id, first.index): {"level": "low", "sample_count": 5},
+            (storyboard.asset_id, second.index): {"level": "high", "sample_count": 1201},
+        },
+    )
+
+    assert [shot.scene_index for shot in plan.decisions] == [first.index, second.index]
+    assert plan.decisions[1].motion_activity_level is None
+    assert plan.decisions[1].motion_sample_count is None
+
+
 def test_local_motion_evidence_applies_only_a_small_explicit_pacing_adjustment():
     storyboard = make_storyboard(duration=12, boundaries=(3, 8))
     baseline = CreativeDecisionPlanner().plan(

@@ -222,7 +222,12 @@ class CreativeDecisionPlanner:
                 return 3
             level = measurement.get("level") if isinstance(measurement, dict) else getattr(measurement, "level", None)
             samples = measurement.get("sample_count") if isinstance(measurement, dict) else getattr(measurement, "sample_count", None)
-            if level not in {"low", "moderate", "high"} or not isinstance(samples, int) or samples < 3:
+            if (
+                level not in {"low", "moderate", "high"}
+                or not isinstance(samples, int)
+                or isinstance(samples, bool)
+                or not 3 <= samples <= 1200
+            ):
                 return 3
             return {"high": 0, "moderate": 1, "low": 2}[level]
 

@@ -575,3 +575,122 @@ def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monk
     assert response.json()["render_started"] is False
     assert timeline_after == timeline_before
     assert jobs == []
+
+
+
+def test_ai_visual_analysis_is_off_by_default_and_never_instantiates_provider(tmp_path, monkeypatch):
+    from ai.providers.openrouter_vision import OpenRouterVisionProvider
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Vision provider must not be constructed without explicit opt-in")
+
+    monkeypatch.setattr(OpenRouterVisionProvider, "__init__", forbidden)
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "Private visual preview"}, headers=headers
+        ).json()
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={"instruction": "Make a short montage"},
+            headers=headers,
+        )
+    assert response.status_code == 200
+    assert response.json()["visual_analysis_requested"] is False
+    assert response.json()["visual_analysis"] is None
+
+
+def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, monkeypatch):
+    from ai.scene_analyzer import SceneBoundary, SceneAnalyzer
+    from ai.keyframe_extractor import KeyframeExtractor, KeyframeThumbnail
+    from ai.providers.openrouter_vision import OpenRouterVisionProvider
+    from ai.visual_models import StoryboardVisualAnalysis, VisualFrameAnalysis
+
+    calls = {}
+
+    def fake_extract(self, media_path, timestamps):
+        return [KeyframeThumbnail(1.0, "image/jpeg", "anBlZw==")]
+
+    async def fake_analyze(self, *, instruction, frames, response_model):
+        calls["instruction"] = instruction
+        calls["frame_count"] = len(frames)
+        assert response_model is StoryboardVisualAnalysis
+        return StoryboardVisualAnalysis(
+            frames=[VisualFrameAnalysis(
+                timestamp_seconds=1.0,
+                description="A person walking outdoors",
+                visible_subjects=["person"],
+                confidence=0.7,
+                uncertainty_notes=["The exact activity is not fully clear."],
+            )],
+            overall_summary="Outdoor walking scene.",
+            editing_opportunities=["Use as an establishing shot."],
+        )
+
+    monkeypatch.setattr(KeyframeExtractor, "extract", fake_extract)
+    monkeypatch.setattr(SceneAnalyzer, "analyze", lambda self, path: [SceneBoundary(3.0)])
+    monkeypatch.setattr(OpenRouterVisionProvider, "analyze_frames", fake_analyze)
+
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        runtime = client.app.state.runtime
+        runtime.settings.bot_token = BOT_TOKEN
+        runtime.settings.openrouter_api_key = "test-key"
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "Opt-in visual preview"}, headers=headers
+        ).json()
+        project_id = __import__("uuid").UUID(project["id"])
+        storage_key = f"projects/{project_id}/media/clip.mp4"
+        media_path = runtime.media_storage.resolve(storage_key)
+        media_path.parent.mkdir(parents=True, exist_ok=True)
+        media_path.write_bytes(b"test video placeholder")
+        runtime.database.save_media_asset(MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.VIDEO,
+            original_filename="clip.mp4",
+            storage_key=storage_key,
+            size_bytes=22,
+            duration_seconds=6,
+        ))
+        before = runtime.database.get_timeline(project_id)
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={
+                "instruction": "Make a calm travel montage",
+                "analyze_visuals": True,
+            },
+            headers=headers,
+        )
+        after = runtime.database.get_timeline(project_id)
+        jobs = runtime.database.list_render_jobs(project_id)
+
+    assert response.status_code == 200
+    assert response.json()["visual_analysis_requested"] is True
+    assert response.json()["visual_analysis"]["overall_summary"] == "Outdoor walking scene."
+    assert calls == {"instruction": "Make a calm travel montage", "frame_count": 1}
+    assert before == after
+    assert jobs == []
+
+
+def test_ai_visual_opt_in_without_api_key_sends_no_frames(tmp_path, monkeypatch):
+    from ai.providers.openrouter_vision import OpenRouterVisionProvider
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Provider must not be constructed without an API key")
+
+    monkeypatch.setattr(OpenRouterVisionProvider, "__init__", forbidden)
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "No key"}, headers=headers
+        ).json()
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={"instruction": "Make a video", "analyze_visuals": True},
+            headers=headers,
+        )
+    assert response.status_code == 200
+    assert response.json()["visual_analysis"] is None
+    assert any("No frames were sent" in warning for warning in response.json()["visual_analysis_warnings"])

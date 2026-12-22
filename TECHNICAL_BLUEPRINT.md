@@ -393,3 +393,8 @@ When the interpreted instruction explicitly requests music and a stored audio as
 ### Preview-only audio cut alignment
 
 The `CreativeDecisionPlanner.plan()` method accepts local audio-energy markers and creates bounded `AudioCutSuggestion` records for internal shot boundaries with a candidate within 0.35 seconds. Candidates are sorted, validated as finite/non-negative, and consumed at most once. The preview assumes the selected soundtrack begins at timeline time zero; this is a visible assumption, not verified synchronization. A weak match set emits a warning and leaves the pace-based shot sequence untouched. Suggestions never modify `ShotDecision` timing, timeline records, or render jobs. Energy peaks remain transient candidates, not confirmed musical beats or BPM.
+
+
+### Local frame-difference activity signal
+
+A separate local `MotionActivityAnalyzer` samples each analyzed video at 2 fps and computes per-scene mean/peak luminance difference using FFmpeg `tblend=all_mode=difference` and `signalstats`. The run is bounded to ten minutes, 1,200 samples, and 20 seconds. Results are low/moderate/high heuristic display bands plus sample counts and normalized means. This is not semantic motion recognition: camera movement, scene cuts, flicker, compression noise, and lighting changes can affect the signal. The Mini App exposes the measurement as preview evidence only. It does not yet influence shot ranking or timing, and it never mutates the timeline, saves, renders, or transmits frames to an AI provider.

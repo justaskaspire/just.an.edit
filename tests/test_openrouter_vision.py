@@ -122,6 +122,47 @@ def test_provider_rejects_visual_analysis_for_unsubmitted_frame_timestamp(monkey
         ))
 
 
+def test_provider_rejects_infinite_timestamp_from_loose_response_model(monkeypatch):
+    class LooseFrame(BaseModel):
+        timestamp_seconds: float
+
+    class LooseResult(BaseModel):
+        frames: list[LooseFrame]
+        overall_summary: str
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps({
+                "frames": [{"timestamp_seconds": float("inf")}],
+                "overall_summary": "Untrusted response",
+            })}}]}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, endpoint, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode())
+    with pytest.raises(AIProviderError, match="invalid frame timestamp"):
+        asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
+            instruction="Describe this",
+            frames=[frame],
+            response_model=LooseResult,
+        ))
+
+
 def test_visual_analysis_model_rejects_non_finite_values_and_unbounded_text():
     from pydantic import ValidationError
     from ai.visual_models import StoryboardVisualAnalysis

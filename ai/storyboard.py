@@ -53,6 +53,7 @@ class StoryboardGenerator:
                 points.append(timestamp)
         points.append(duration_seconds)
 
+        detected_boundaries = len(points) - 2
         intervals = list(zip(points[:-1], points[1:]))
         if len(intervals) > self.max_scenes_per_asset:
             # Evenly sample the detected intervals for a compact storyboard.
@@ -80,9 +81,7 @@ class StoryboardGenerator:
             asset_id=asset_id,
             filename=filename,
             duration_seconds=duration_seconds,
-            detected_boundaries=len([
-                b for b in boundaries if 0 < b.timestamp_seconds < duration_seconds
-            ]),
+            detected_boundaries=detected_boundaries,
             scenes=scenes,
             note=note,
         )

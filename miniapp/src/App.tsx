@@ -22,6 +22,17 @@ type AIPlanPreview = {
   ai_planning_warnings: string[];
   visual_analysis: { overall_summary?: string; editing_opportunities?: string[] } | null;
   visual_analysis_warnings: string[];
+  storyboards?: Array<{
+    filename: string;
+    motion_activity?: Array<{
+      start_seconds: number;
+      end_seconds: number;
+      sample_count: number;
+      mean_activity: number;
+      peak_activity: number;
+      level: "low" | "moderate" | "high";
+    }>;
+  }>;
   creative_decisions?: {
     pace: string;
     estimated_duration_seconds: number;
@@ -445,6 +456,15 @@ export default function App() {
                 <pre>{JSON.stringify(aiPreview.plan.intent, null, 2)}</pre>
                 {(aiPreview.ai_planning_warnings ?? []).map((warning, index) => <small className="muted" key={`text-${index}`}>{warning}</small>)}
                 {aiPreview.visual_analysis && <div className="visual-preview"><b>Visual analysis</b><p>{aiPreview.visual_analysis.overall_summary || "Visual observations returned."}</p>{(aiPreview.visual_analysis.editing_opportunities ?? []).map((item, index) => <small key={index}>{item}</small>)}</div>}
+                {aiPreview.storyboards?.some((item) => (item.motion_activity ?? []).length > 0) && <div className="subpanel">
+                  <b>Local motion activity · measured locally</b>
+                  <small>Frame-difference signal only. Camera movement, cuts, flicker, and compression noise can affect it; it does not identify actions or understand scene meaning.</small>
+                  {aiPreview.storyboards.flatMap((storyboard) => (storyboard.motion_activity ?? []).map((item, index) => (
+                    <small key={`${storyboard.filename}-${index}`}>
+                      {storyboard.filename} · {item.start_seconds.toFixed(1)}–{item.end_seconds.toFixed(1)}s · {item.level} activity · {item.sample_count} samples · mean {(item.mean_activity * 100).toFixed(1)}%
+                    </small>
+                  )))}
+                </div>}
                 {aiPreview.creative_decisions && <div className="visual-preview">
                   <b>Shot proposal · {aiPreview.creative_decisions.pace} pace</b>
                   <p>Estimated sequence: {aiPreview.creative_decisions.estimated_duration_seconds.toFixed(1)}s</p>

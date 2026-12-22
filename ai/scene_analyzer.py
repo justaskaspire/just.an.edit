@@ -35,10 +35,10 @@ class SceneAnalyzer:
         timeout_seconds: int = 90,
         max_boundaries: int = 100,
     ) -> None:
-        if not 0.05 <= threshold <= 0.95:
-            raise ValueError("threshold must be between 0.05 and 0.95")
-        if timeout_seconds <= 0 or max_boundaries <= 0:
-            raise ValueError("timeout and max_boundaries must be positive")
+        if not math.isfinite(threshold) or not 0.05 <= threshold <= 0.95:
+            raise ValueError("threshold must be finite and between 0.05 and 0.95")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0 or max_boundaries <= 0:
+            raise ValueError("timeout must be finite and max_boundaries must be positive")
         self.ffmpeg_path = ffmpeg_path
         self.threshold = threshold
         self.timeout_seconds = timeout_seconds

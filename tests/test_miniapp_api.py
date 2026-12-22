@@ -2,7 +2,6 @@ import hashlib
 import hmac
 import json
 import time
-from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi.testclient import TestClient

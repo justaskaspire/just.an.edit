@@ -592,12 +592,17 @@ def test_ai_visual_analysis_is_off_by_default_and_never_instantiates_provider(tm
             "/api/miniapp/projects", json={"title": "Private visual preview"}, headers=headers
         ).json()
         project_id = __import__("uuid").UUID(project["id"])
+        storage_key = f"projects/{project_id}/media/clip.mp4"
+        media_path = client.app.state.runtime.media_storage.resolve(storage_key)
+        media_path.parent.mkdir(parents=True, exist_ok=True)
+        media_path.write_bytes(b"test video placeholder")
         client.app.state.runtime.database.save_media_asset(MediaAsset(
             project_id=project_id,
-            kind=MediaKind.IMAGE,
-            original_filename="still.jpg",
-            storage_key=f"projects/{project_id}/media/still.jpg",
-            size_bytes=10,
+            kind=MediaKind.VIDEO,
+            original_filename="clip.mp4",
+            storage_key=storage_key,
+            size_bytes=22,
+            duration_seconds=6,
         ))
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",
@@ -695,12 +700,17 @@ def test_ai_visual_opt_in_without_api_key_sends_no_frames(tmp_path, monkeypatch)
             "/api/miniapp/projects", json={"title": "No key"}, headers=headers
         ).json()
         project_id = __import__("uuid").UUID(project["id"])
+        storage_key = f"projects/{project_id}/media/clip.mp4"
+        media_path = client.app.state.runtime.media_storage.resolve(storage_key)
+        media_path.parent.mkdir(parents=True, exist_ok=True)
+        media_path.write_bytes(b"test video placeholder")
         client.app.state.runtime.database.save_media_asset(MediaAsset(
             project_id=project_id,
-            kind=MediaKind.IMAGE,
-            original_filename="still.jpg",
-            storage_key=f"projects/{project_id}/media/still.jpg",
-            size_bytes=10,
+            kind=MediaKind.VIDEO,
+            original_filename="clip.mp4",
+            storage_key=storage_key,
+            size_bytes=22,
+            duration_seconds=6,
         ))
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",

@@ -38,9 +38,11 @@ class InstructionInterpreter:
                 break
 
         duration = None
-        match = re.search(r"\b(\d{1,4}(?:\.\d+)?)[\s-]*(seconds?|secs?|s)(?![a-z])", text)
+        match = re.search(r"\b(\d{1,4}(?:\.\d+)?)[\s-]*(minutes?|mins?|seconds?|secs?|s)(?![a-z])", text)
         if match:
             duration = float(match.group(1))
+            if match.group(2).startswith(("min",)):
+                duration *= 60
             if not 0 < duration <= 3600:
                 raise ValueError("Target duration must be greater than 0 and no more than 3600 seconds.")
 

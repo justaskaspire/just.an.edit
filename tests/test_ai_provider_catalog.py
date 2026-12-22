@@ -1,5 +1,3 @@
-import pytest
-
 from ai.providers.catalog import (
     Capability,
     FreeAccessStatus,
@@ -8,6 +6,7 @@ from ai.providers.catalog import (
     routable_free_offers,
 )
 from ai.providers.free_policy import (
+    CLOUDFLARE_FREE_MODELS,
     CLOUDFLARE_PAID_ONLY_MODELS,
     is_zero_cost_eligible,
 )
@@ -47,7 +46,9 @@ def test_openrouter_requires_explicit_free_route():
 
 
 def test_cloudflare_rejects_known_paid_only_models():
-    assert is_zero_cost_eligible("cloudflare_workers_ai", "@cf/meta/llama-3.1-8b-instruct")
+    assert is_zero_cost_eligible("cloudflare_workers_ai", "@cf/zai-org/glm-4.7-flash")
+    assert not is_zero_cost_eligible("cloudflare_workers_ai", "@cf/meta/unreviewed-model")
+    assert not (CLOUDFLARE_FREE_MODELS & CLOUDFLARE_PAID_ONLY_MODELS)
     for model in CLOUDFLARE_PAID_ONLY_MODELS:
         assert not is_zero_cost_eligible("cloudflare_workers_ai", model)
 

@@ -328,3 +328,100 @@ def test_provider_rejects_duplicate_submitted_frame_ids_before_transmitting_imag
             frames=frames,
             response_model=VisionResult,
         ))
+
+
+
+@pytest.mark.parametrize("timestamps", [[1.0, 1.0], [1.0, 1.1], [1.0, 1.099]])
+def test_provider_rejects_ambiguous_timestamp_only_frames_before_upload(monkeypatch, timestamps):
+    provider = OpenRouterVisionProvider("secret")
+    image_data = base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode()
+    frames = [
+        KeyframeThumbnail(timestamp, "image/jpeg", image_data)
+        for timestamp in timestamps
+    ]
+
+    class NoNetworkClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            pytest.fail("Ambiguous timestamp-only frames must be rejected before upload.")
+
+    monkeypatch.setattr(httpx, "AsyncClient", NoNetworkClient)
+    with pytest.raises(AIProviderError, match="non-overlapping timestamps"):
+        asyncio.run(provider.analyze_frames(
+            instruction="Describe these frames",
+            frames=frames,
+            response_model=VisionResult,
+        ))
+
+
+def test_provider_rejects_blank_frame_ids_before_upload(monkeypatch):
+    provider = OpenRouterVisionProvider("secret")
+    image_data = base64.b64encode(b"\\xff\\xd8jpeg\\xff\\xd9").decode()
+    frames = [
+        KeyframeThumbnail(1.0, "image/jpeg", image_data, "   "),
+        KeyframeThumbnail(2.0, "image/jpeg", image_data, "video-b:2.000"),
+    ]
+
+    class NoNetworkClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            pytest.fail("Blank frame IDs must be rejected before upload.")
+
+    monkeypatch.setattr(httpx, "AsyncClient", NoNetworkClient)
+    with pytest.raises(AIProviderError, match="every frame or none"):
+        asyncio.run(provider.analyze_frames(
+            instruction="Describe these frames",
+            frames=frames,
+            response_model=VisionResult,
+        ))
+
+
+def test_provider_accepts_unique_timestamp_only_frames(monkeypatch):
+    from ai.visual_models import StoryboardVisualAnalysis
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps({
+                "frames": [
+                    {"timestamp_seconds": 1.0, "description": "First scene", "confidence": 0.8},
+                    {"timestamp_seconds": 2.0, "description": "Second scene", "confidence": 0.9},
+                ],
+                "overall_summary": "Two scenes.",
+            })}}]}
+
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, endpoint, **kwargs): return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    frames = [
+        KeyframeThumbnail(1.0, "image/jpeg", base64.b64encode(b"\\xff\\xd8a\\xff\\xd9").decode()),
+        KeyframeThumbnail(2.0, "image/jpeg", base64.b64encode(b"\\xff\\xd8b\\xff\\xd9").decode()),
+    ]
+    result = asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
+        instruction="Describe these frames",
+        frames=frames,
+        response_model=StoryboardVisualAnalysis,
+    ))
+    assert [item.timestamp_seconds for item in result.frames] == [1.0, 2.0]

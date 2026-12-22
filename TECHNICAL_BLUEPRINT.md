@@ -428,3 +428,7 @@ The Phase 7 creative planner now applies two conservative safeguards:
 2. If a frame's story-relevance and visual-interest scores differ by at least 0.50, the combined score is withheld and a warning is emitted. The planner does not average a large disagreement into an apparently precise score.
 
 Higher reported confidence does not establish correctness. Remaining visual descriptions, roles, and scores are still subjective model suggestions. These safeguards affect preview planning only; they do not save, render, or apply edits.
+
+#### Variance inside tentative continuity groups
+
+For visual frames that share a model-assigned continuity-group label within the same source asset, the planner compares normalized non-empty activity and setting descriptions. If either descriptor varies across frames, it emits `continuity_observation_variance` for human review. This is deliberately not treated as proof of a contradiction: a continuous sequence can contain changing activities or settings, and the model's group label can itself be unreliable. The warning does not alter shot ordering, remove footage, or establish semantic continuity.

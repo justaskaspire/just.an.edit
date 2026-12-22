@@ -374,6 +374,8 @@ async def remove_transition(
 
 class AIPlanRequest(BaseModel):
     instruction: str = Field(min_length=1, max_length=4000)
+    # Explicit per-request consent: storyboard thumbnails may be sent to OpenRouter.
+    analyze_visuals: bool = False
 
 
 @router.post("/projects/{project_id}/ai/plan")
@@ -390,6 +392,9 @@ async def preview_ai_plan(
     from ai.scene_analyzer import SceneAnalyzer, SceneAnalysisError
     from ai.storyboard import StoryboardGenerator
     from ai.keyframe_extractor import KeyframeExtractor, KeyframeExtractionError
+    from ai.providers.base import AIProviderError
+    from ai.providers.openrouter_vision import OpenRouterVisionProvider
+    from ai.visual_models import StoryboardVisualAnalysis
     from core.services.media_storage import MediaStorageError
 
     runtime = _runtime(request)
@@ -417,6 +422,7 @@ async def preview_ai_plan(
     storyboard_generator = StoryboardGenerator(max_scenes_per_asset=12)
     keyframe_extractor = KeyframeExtractor(timeout_seconds=4, max_thumbnails=6)
     analyzed_videos = 0
+    vision_frames = []
     for asset in assets:
         if getattr(asset.kind, "value", asset.kind) != "video" or not asset.duration_seconds:
             continue
@@ -454,6 +460,7 @@ async def preview_ai_plan(
                 }
                 for item in keyframes
             ]
+            vision_frames.extend(keyframes)
             if not keyframes:
                 scene_warnings.append(
                     f"No storyboard thumbnails could be extracted for {asset.original_filename}."
@@ -464,11 +471,43 @@ async def preview_ai_plan(
                 f"Scene analysis unavailable for {asset.original_filename}: {str(exc)[:180]}"
             )
 
+    visual_analysis = None
+    visual_analysis_warnings = []
+    if payload.analyze_visuals:
+        api_key = runtime.settings.openrouter_api_key
+        if not api_key:
+            visual_analysis_warnings.append(
+                "Visual AI was requested, but OPENROUTER_API_KEY is not configured. No frames were sent."
+            )
+        elif not vision_frames:
+            visual_analysis_warnings.append(
+                "Visual AI was requested, but no storyboard thumbnails were available. No frames were sent."
+            )
+        else:
+            try:
+                # One bounded request for the project; the provider itself enforces free-only routing.
+                provider = OpenRouterVisionProvider(
+                    api_key,
+                    model=runtime.settings.openrouter_vision_model,
+                )
+                visual_analysis = await provider.analyze_frames(
+                    instruction=payload.instruction,
+                    frames=vision_frames[:6],
+                    response_model=StoryboardVisualAnalysis,
+                )
+            except (AIProviderError, ValueError) as exc:
+                visual_analysis_warnings.append(
+                    f"Visual AI is unavailable: {str(exc)[:180]}"
+                )
+
     return {
         "plan": plan.model_dump(mode="json"),
         "media_analysis": [item.model_dump(mode="json") for item in analysis],
         "storyboards": storyboards,
         "scene_analysis_warnings": scene_warnings,
+        "visual_analysis": visual_analysis.model_dump(mode="json") if visual_analysis else None,
+        "visual_analysis_requested": payload.analyze_visuals,
+        "visual_analysis_warnings": visual_analysis_warnings,
         "saved": False,
         "render_started": False,
     }

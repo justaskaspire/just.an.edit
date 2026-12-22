@@ -285,3 +285,24 @@ def test_core_media_and_timeline_models_reject_non_finite_values():
         Timeline(
             project_id=project_id, duration_seconds=float("inf"),
         )
+
+
+def test_clip_rejects_overflowed_timeline_duration_and_end():
+    from pydantic import ValidationError
+    from core.models import Clip, Timeline, Track, TrackKind
+
+    project_id = uuid4()
+    asset_id = uuid4()
+    with pytest.raises(ValidationError, match="durations must be finite"):
+        Clip(
+            asset_id=asset_id, timeline_start=0,
+            source_in=0, source_out=1e308, playback_rate=1e-320,
+        )
+
+    clip = Clip(
+        asset_id=asset_id, timeline_start=1e308,
+        source_in=0, source_out=1e308,
+    )
+    track = Track(name="Overflow", kind=TrackKind.VIDEO, clips=[clip])
+    with pytest.raises(ValidationError, match="timeline end must be finite"):
+        Timeline(project_id=project_id, tracks=[track])

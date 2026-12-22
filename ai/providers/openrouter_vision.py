@@ -112,20 +112,31 @@ class OpenRouterVisionProvider(VisionAIProvider):
             if returned_frames is not None:
                 if not isinstance(returned_frames, list) or not returned_frames:
                     raise AIProviderError("Vision provider returned no frame analyses.")
-                matched_timestamps: list[float] = []
+                unmatched_timestamps = list(submitted_timestamps)
                 for item in returned_frames:
                     timestamp = getattr(item, "timestamp_seconds", None)
                     if (
                         not isinstance(timestamp, (int, float))
                         or isinstance(timestamp, bool)
                         or not timestamp == timestamp
-                        or timestamp in matched_timestamps
-                        or not any(abs(timestamp - known) <= 0.05 for known in submitted_timestamps)
                     ):
                         raise AIProviderError(
-                            "Vision provider returned an invalid or unrequested frame timestamp."
+                            "Vision provider returned an invalid frame timestamp."
                         )
-                    matched_timestamps.append(timestamp)
+                    match_index = next(
+                        (
+                            index for index, known in enumerate(unmatched_timestamps)
+                            if abs(timestamp - known) <= 0.05
+                        ),
+                        None,
+                    )
+                    if match_index is None:
+                        raise AIProviderError(
+                            "Vision provider returned an unrequested or duplicate frame timestamp."
+                        )
+                    # Consume one submitted frame so duplicate timestamps are allowed
+                    # only when separate input frames genuinely share that timestamp.
+                    unmatched_timestamps.pop(match_index)
             return validated
         except httpx.TimeoutException as exc:
             raise AIProviderError("OpenRouter vision request timed out.") from exc

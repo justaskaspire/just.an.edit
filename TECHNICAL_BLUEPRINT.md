@@ -219,7 +219,7 @@ The following stack has been approved as the initial implementation direction. I
 | Data validation | Pydantic | Validated configuration, API payloads, and domain data |
 | Render queue | Lightweight sequential queue | Start with one heavy render at a time to limit resource pressure |
 | AI integration | Optional modular providers | Core editing must remain usable without a paid AI provider |
-| Hosting target | Fadehost | Active deployment; live FFmpeg/FFprobe/libx264 availability and a basic render have been verified |
+| Hosting target | current host | Active deployment; live FFmpeg/FFprobe/libx264 availability and a basic render have been verified |
 
 ### Initial architecture
 
@@ -280,7 +280,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) is in progress on `feature/audio-captions`. Audio mixing and timed caption rendering are implemented and covered by 106 passing Python tests plus a successful Mini App production build in GitHub Actions. The live Fadehost ASS/libass capability and Phase 6 render path remain unverified. Phase 5's Mini App loads on Fadehost, as confirmed by the user; its separate live timeline-render test remains unverified.
+**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) remains in progress on `feature/audio-captions`. Phase 7 (AI Editing Brain) is now being developed separately on `feature/ai-editing-brain`: deterministic instruction parsing, metadata-only media analysis, editable draft timeline generation, and preview-only bot/API entry points are implemented. Provider-backed semantic analysis and visual scene recognition are not implemented. The active hosting dashboard and live ASS/libass render capability still need confirmation.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.
@@ -306,7 +306,7 @@ A phase is complete only after its implementation and relevant tests pass. Roadm
 
 These are deliberately not treated as settled facts:
 
-- Actual Fadehost CPU, RAM, disk, process, and timeout behavior under sustained rendering.
+- Actual hosting CPU, RAM, disk, process, and timeout behavior under sustained rendering.
 - Current Telegram Bot API upload/download limits applicable to the deployment.
 - AI provider(s), if any, and their cost/privacy trade-offs.
 - Supported codecs and render profiles on the host.

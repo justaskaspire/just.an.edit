@@ -1214,3 +1214,36 @@ def test_duplicate_visual_frame_references_are_all_ignored_as_ambiguous():
         if item.code == "duplicate_visual_frame_reference"
     )
     assert "ignored as ambiguous" in warning.message
+
+
+def test_visual_frame_timestamp_mismatch_is_ignored_even_when_id_matches():
+    storyboard = make_storyboard(duration=6, boundaries=())
+    scene = storyboard.scenes[0]
+    frame_id = f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}"
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=frame_id,
+                timestamp_seconds=scene.keyframe_seconds + 0.2,
+                description="Timestamp does not match the referenced frame",
+                confidence=0.99,
+                story_relevance_score=1.0,
+                suggested_role="opening",
+            ),
+        ],
+        overall_summary="Contains a mismatched frame timestamp.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create an opening"),
+        visual_analysis=visual,
+    )
+
+    assert plan.decisions[0].suggested_role == "unspecified"
+    assert plan.decisions[0].visual_score is None
+    warning = next(
+        item for item in plan.warnings
+        if item.code == "visual_frame_timestamp_mismatch"
+    )
+    assert "ignored" in warning.message

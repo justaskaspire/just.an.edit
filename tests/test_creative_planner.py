@@ -550,3 +550,55 @@ def test_role_aware_pacing_does_not_change_base_timing_without_visual_roles():
     )
 
     assert [item.duration_seconds for item in plan.decisions] == [2.5, 2.5, 2.5]
+
+
+
+def test_audio_energy_candidate_suggests_nearby_cut_without_changing_shot_timing():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a montage", pace=Pace.NORMAL),
+        audio_energy_markers=[
+            {"timestamp_seconds": 4.12, "strength": 0.42},
+            {"timestamp_seconds": 7.0, "strength": 0.8},
+        ],
+    )
+
+    assert len(plan.audio_cut_suggestions) == 1
+    suggestion = plan.audio_cut_suggestions[0]
+    assert suggestion.after_shot_index == 1
+    assert suggestion.current_cut_seconds == 4
+    assert suggestion.suggested_cut_seconds == 4.12
+    assert suggestion.offset_seconds == 0.12
+    assert "not a confirmed beat" in suggestion.rationale
+    assert [item.timeline_start_seconds for item in plan.decisions] == [0, 4]
+    assert [item.duration_seconds for item in plan.decisions] == [4, 4]
+
+
+def test_weak_audio_alignment_keeps_original_pace_timing_and_warns():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a montage", pace=Pace.NORMAL),
+        audio_energy_markers=[{"timestamp_seconds": 6.0, "strength": 0.5}],
+    )
+
+    assert plan.audio_cut_suggestions == []
+    assert any(item.code == "audio_alignment_evidence_weak" for item in plan.warnings)
+    assert [item.timeline_start_seconds for item in plan.decisions] == [0, 4]
+
+
+def test_audio_alignment_ignores_invalid_markers_and_never_reuses_one_marker():
+    storyboard = make_storyboard(duration=12, boundaries=(4, 8))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a montage", pace=Pace.NORMAL),
+        audio_energy_markers=[
+            {"timestamp_seconds": float("nan"), "strength": 0.8},
+            {"timestamp_seconds": 4.1, "strength": 0.5},
+        ],
+    )
+
+    assert len(plan.audio_cut_suggestions) == 1
+    assert plan.audio_cut_suggestions[0].after_shot_index == 1
+    assert any(item.code == "partial_audio_alignment" for item in plan.warnings)

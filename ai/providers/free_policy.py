@@ -4,6 +4,14 @@ from __future__ import annotations
 from ai.providers.catalog import FreeAccessStatus, get_provider_offer
 
 
+# Explicit Cloudflare Workers Free model allowlist, based on the official
+# July 28, 2026 changelog. Unknown models fail closed until reviewed.
+CLOUDFLARE_FREE_MODELS = frozenset({
+    "@cf/zai-org/glm-4.7-flash",
+    "@cf/google/gemma-4-26b-a4b-it",
+    "@cf/nvidia/nemotron-3-120b-a12b",
+})
+
 # Cloudflare model IDs known by the official pricing page to require paid
 # billing. Keep this list explicit and refresh it when the provider docs change.
 CLOUDFLARE_PAID_ONLY_MODELS = frozenset({
@@ -43,7 +51,7 @@ def is_zero_cost_eligible(
     if provider == "openrouter":
         return model == "openrouter/free" or model.endswith(":free")
     if provider == "cloudflare_workers_ai":
-        return model.startswith("@cf/") and model not in CLOUDFLARE_PAID_ONLY_MODELS
+        return model in CLOUDFLARE_FREE_MODELS and model not in CLOUDFLARE_PAID_ONLY_MODELS
     if provider in {"groq", "google_gemini"}:
         # These providers expose account/model-specific quotas. Do not route
         # until a user or trusted account check confirms the Free tier/model.

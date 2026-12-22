@@ -487,18 +487,19 @@ def test_owner_can_preview_ai_plan_without_saving_or_rendering(tmp_path):
             size_bytes=100,
             duration_seconds=6,
         ))
+        timeline_before = runtime.database.get_timeline(__import__("uuid").UUID(project["id"]))
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",
             json={"instruction": "Make a fast cinematic 5 seconds video"},
             headers=headers,
         )
-        saved_timeline = runtime.database.get_timeline(__import__("uuid").UUID(project["id"]))
+        timeline_after = runtime.database.get_timeline(__import__("uuid").UUID(project["id"]))
         jobs = runtime.database.list_render_jobs(__import__("uuid").UUID(project["id"]))
     assert response.status_code == 200
     assert response.json()["saved"] is False
     assert response.json()["render_started"] is False
     assert response.json()["plan"]["timeline"]["duration_seconds"] == 5
-    assert saved_timeline is None
+    assert timeline_after == timeline_before
     assert jobs == []
 
 

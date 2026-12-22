@@ -5,6 +5,7 @@ FFmpeg; rendering integration is deliberately deferred until timeline behavior
 is stable and covered by tests.
 """
 
+import math
 from uuid import UUID
 
 from core.database import Database
@@ -40,6 +41,14 @@ class TimelineEditor:
 
     @staticmethod
     def _snap(value: float, frame_rate: float) -> float:
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+            or not math.isfinite(frame_rate)
+            or frame_rate <= 0
+        ):
+            raise TimelineEditError("Timeline positions and source ranges must be finite numbers.")
         return round(round(value * frame_rate) / frame_rate, 9)
 
     def _save(self, timeline: Timeline, note: str) -> Timeline:

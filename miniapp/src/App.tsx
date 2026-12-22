@@ -16,6 +16,7 @@ type TimelineTransition = { id: string; track_id: string; from_clip_id: string; 
 type Caption = { id: string; text: string; start_seconds: number; end_seconds: number; position: "top" | "center" | "bottom"; font_size: number; text_color: string; background_color: string | null };
 type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[]; transitions: TimelineTransition[]; captions: Caption[] };
 type Workspace = { timeline: Timeline; media: Asset[] };
+type AIPlanPreview = { plan: { intent: Record<string, unknown>; warnings?: string[] }; ai_provider_used: string | null; ai_planning_warnings: string[]; saved: boolean; render_started: boolean };
 
 const api = async (path: string, init: RequestInit = {}) => {
   const initData = window.Telegram?.WebApp?.initData ?? "";
@@ -68,6 +69,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [aiInstruction, setAiInstruction] = useState("");
+  const [aiConsent, setAiConsent] = useState(false);
+  const [aiPreview, setAiPreview] = useState<AIPlanPreview | null>(null);
 
   const loadProjects = useCallback(async () => {
     const data = await api("/api/miniapp/projects");
@@ -124,6 +128,17 @@ export default function App() {
     catch (e) { setError(e instanceof Error ? e.message : "Something went wrong"); }
     finally { setBusy(false); }
   };
+
+  const requestAIPlan = () => run(async () => {
+    if (!projectId) throw new Error("Choose a project first.");
+    if (!aiInstruction.trim()) throw new Error("Describe the edit you want first.");
+    if (!aiConsent) throw new Error("Confirm the AI data-sharing notice before continuing.");
+    const result = await api(`/api/miniapp/projects/${projectId}/ai/plan`, {
+      method: "POST",
+      body: JSON.stringify({ instruction: aiInstruction.trim(), use_ai: true })
+    });
+    setAiPreview(result);
+  }, "AI editing plan preview generated.");
 
   const createProject = () => run(async () => {
     if (!newTitle.trim()) throw new Error("Enter a project name first.");
@@ -340,6 +355,42 @@ export default function App() {
               <small>Draft preview will appear here</small>
             </div>
             <div className="preview-meta"><div><b>{formatTime(workspace.timeline.duration_seconds)}</b><span>Timeline length</span></div><div><b>{workspace.timeline.frame_rate} fps</b><span>Frame rate</span></div><div><b>{workspace.media.length}</b><span>Media items</span></div></div>
+          </section>
+
+          <section className="panel ai-brain-panel">
+            <div className="panel-heading">
+              <div><div className="section-kicker">AI EDITING BRAIN</div><h2>Plan this edit</h2></div>
+              <span className="count-pill">PREVIEW</span>
+            </div>
+            <p className="muted">Describe the result you want. AI can interpret your instructions using one of the four configured free providers.</p>
+            <textarea
+              value={aiInstruction}
+              onChange={(event) => setAiInstruction(event.target.value)}
+              maxLength={4000}
+              rows={3}
+              placeholder="Example: Make a cinematic 30-second travel video, slow pace, soft transitions…"
+              aria-label="AI editing instructions"
+            />
+            <label className="ai-consent">
+              <input
+                type="checkbox"
+                checked={aiConsent}
+                onChange={(event) => setAiConsent(event.target.checked)}
+              />
+              <span>I agree to send my instruction and basic technical media details (type, duration, dimensions and audio presence) to the selected AI provider. Video files, photos, thumbnails and filenames are not sent for this text-planning request.</span>
+            </label>
+            <button className="wide-button" disabled={busy || !aiConsent || !aiInstruction.trim()} onClick={requestAIPlan}>
+              ✳ Generate AI editing plan
+            </button>
+            {aiPreview && (
+              <div className="ai-preview-result">
+                <b>Plan preview</b>
+                <small>Provider: {aiPreview.ai_provider_used || "Local rule-based fallback"}</small>
+                <pre>{JSON.stringify(aiPreview.plan.intent, null, 2)}</pre>
+                {(aiPreview.ai_planning_warnings ?? []).map((warning, index) => <small className="muted" key={index}>{warning}</small>)}
+                <small>Preview only · Not saved · No render started</small>
+              </div>
+            )}
           </section>
 
           <section className="panel">

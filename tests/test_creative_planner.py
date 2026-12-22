@@ -685,3 +685,130 @@ def test_no_motion_signal_preserves_existing_decisions():
         shot.model_dump() for shot in with_empty_signal.decisions
     ]
     assert without_signal.estimated_duration_seconds == with_empty_signal.estimated_duration_seconds
+
+
+
+def test_motion_breaks_only_equal_visual_score_ties_within_same_role():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="First scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+                visual_interest_score=0.8,
+                suggested_role="development",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Second scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+                visual_interest_score=0.8,
+                suggested_role="development",
+            ),
+        ],
+        overall_summary="Two equally scored development scenes.",
+    )
+    motion = {
+        (storyboard.asset_id, first.index): {"level": "low", "sample_count": 6},
+        (storyboard.asset_id, second.index): {"level": "high", "sample_count": 6},
+    }
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a dynamic sequence"),
+        visual_analysis=visual,
+        motion_activity_by_scene=motion,
+    )
+
+    assert [shot.scene_index for shot in plan.decisions] == [second.index, first.index]
+    assert [shot.visual_score for shot in plan.decisions] == [0.8, 0.8]
+    assert "Activity only breaks equal visual-score ties." in plan.decisions[0].rationale
+
+
+def test_visual_score_remains_primary_over_motion_tie_break_signal():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="First scene",
+                confidence=0.9,
+                story_relevance_score=0.9,
+                visual_interest_score=0.9,
+                suggested_role="development",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Second scene",
+                confidence=0.9,
+                story_relevance_score=0.3,
+                visual_interest_score=0.3,
+                suggested_role="development",
+            ),
+        ],
+        overall_summary="The first scene has the stronger visual score.",
+    )
+    motion = {
+        (storyboard.asset_id, first.index): {"level": "low", "sample_count": 6},
+        (storyboard.asset_id, second.index): {"level": "high", "sample_count": 6},
+    }
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a dynamic sequence"),
+        visual_analysis=visual,
+        motion_activity_by_scene=motion,
+    )
+
+    assert [shot.scene_index for shot in plan.decisions] == [first.index, second.index]
+    assert [shot.visual_score for shot in plan.decisions] == [0.9, 0.3]
+
+
+def test_sparse_motion_does_not_break_equal_visual_score_ties():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="First scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+                visual_interest_score=0.8,
+                suggested_role="development",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Second scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+                visual_interest_score=0.8,
+                suggested_role="development",
+            ),
+        ],
+        overall_summary="Two equally scored development scenes.",
+    )
+    motion = {
+        (storyboard.asset_id, first.index): {"level": "low", "sample_count": 6},
+        (storyboard.asset_id, second.index): {"level": "high", "sample_count": 2},
+    }
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a dynamic sequence"),
+        visual_analysis=visual,
+        motion_activity_by_scene=motion,
+    )
+
+    assert [shot.scene_index for shot in plan.decisions] == [first.index, second.index]

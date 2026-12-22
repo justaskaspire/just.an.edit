@@ -362,3 +362,7 @@ The optional `CloudflareWorkersAIProvider` implements the provider-neutral struc
 
 
 The Mini App includes separate consent controls for text planning and visual analysis. Text consent sends the instruction and coarse technical metadata only; it excludes filenames, original media, thumbnails, and frames. Visual consent separately sends up to six bounded storyboard thumbnails and the instruction to OpenRouter through a free-only model route. The UI explains that image content leaves the app. Visual analysis is blocked when OpenRouter paid billing is marked enabled. Both outputs remain preview-only and do not save or render the timeline.
+
+### Review-only transition advice
+
+CreativeDecisionPlanner now emits one TransitionSuggestion for each adjacent pair in its proposed shot sequence. Fast and normal pace use a direct-cut recommendation by default. Slow pace may suggest a short dissolve when the pair does not share the same tentative continuity label; a shared label favors a cut. The rationale explicitly distinguishes editorial heuristics from measured visual compatibility. Suggestions are preview metadata only and never create TimelineTransition records, alter clip positions, save, or render. Dissolve suggestions are marked as requiring overlap. The renderer currently supports dissolve only, and the planner does not create the overlap needed to apply one. The UI labels the section “preview only.”

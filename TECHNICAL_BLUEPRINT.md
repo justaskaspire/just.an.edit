@@ -389,3 +389,7 @@ The review-only creative planner applies modest duration multipliers only when o
 ### Local audio-energy candidates (Phase 7)
 
 When the interpreted instruction explicitly requests music and a stored audio asset exists, the preview can analyze the first audio asset locally with FFmpeg. The analyzer downsamples to a 100 Hz mono float stream, calculates 100 ms RMS windows, and returns a bounded list of local energy-transient candidates (maximum 120, ten-minute analysis cap, 20-second process timeout). Candidates are not verified musical beats or BPM. Silence, decode errors, missing files, and timeouts are surfaced as warnings. No audio bytes are sent to providers; no timeline edits or renders are started.
+
+### Preview-only audio cut alignment
+
+The `CreativeDecisionPlanner.plan()` method accepts local audio-energy markers and creates bounded `AudioCutSuggestion` records for internal shot boundaries with a candidate within 0.35 seconds. Candidates are sorted, validated as finite/non-negative, and consumed at most once. The preview assumes the selected soundtrack begins at timeline time zero; this is a visible assumption, not verified synchronization. A weak match set emits a warning and leaves the pace-based shot sequence untouched. Suggestions never modify `ShotDecision` timing, timeline records, or render jobs. Energy peaks remain transient candidates, not confirmed musical beats or BPM.

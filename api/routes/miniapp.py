@@ -376,6 +376,8 @@ class AIPlanRequest(BaseModel):
     instruction: str = Field(min_length=1, max_length=4000)
     # Explicit per-request consent: storyboard thumbnails may be sent to OpenRouter.
     analyze_visuals: bool = False
+    # Explicit consent to send the instruction and coarse technical metadata to a free text provider.
+    use_ai: bool = False
 
 
 @router.post("/projects/{project_id}/ai/plan")
@@ -387,6 +389,7 @@ async def preview_ai_plan(
 ):
     """Return an editable AI draft without saving it or starting a render."""
     from ai.instruction_interpreter import InstructionInterpreter
+    from ai.editor_brain import AIEditingBrain
     from ai.media_analyzer import MediaAnalyzer
     from ai.timeline_generator import TimelineGenerator
     from ai.scene_analyzer import SceneAnalyzer, SceneAnalysisError
@@ -404,6 +407,32 @@ async def preview_ai_plan(
     assets = runtime.database.list_media_assets(project_id)
     try:
         intent = InstructionInterpreter().interpret(payload.instruction)
+        ai_provider_used = None
+        ai_planning_warnings = []
+        if payload.use_ai:
+            # Consent covers instruction + coarse technical metadata only.
+            # Filenames, media bytes, thumbnails, and frames are excluded.
+            metadata = [
+                {
+                    "index": index + 1,
+                    "kind": str(getattr(asset.kind, "value", asset.kind)),
+                    "duration_seconds": asset.duration_seconds,
+                    "width": asset.width,
+                    "height": asset.height,
+                    "has_audio": asset.has_audio,
+                }
+                for index, asset in enumerate(assets)
+            ]
+            try:
+                intent, ai_provider_used = await AIEditingBrain().interpret(
+                    settings=runtime.settings,
+                    instruction=payload.instruction,
+                    media_metadata=metadata,
+                )
+            except AIProviderError as exc:
+                ai_planning_warnings.append(
+                    f"AI interpretation unavailable; using the local rule-based interpretation. {str(exc)[:160]}"
+                )
         analysis = MediaAnalyzer().analyze(assets)
         # Reading through the timeline editor creates an empty persisted timeline.
         # The preview must remain side-effect free, so read storage directly.
@@ -508,6 +537,9 @@ async def preview_ai_plan(
         "visual_analysis": visual_analysis.model_dump(mode="json") if visual_analysis else None,
         "visual_analysis_requested": payload.analyze_visuals,
         "visual_analysis_warnings": visual_analysis_warnings,
+        "ai_planning_requested": payload.use_ai,
+        "ai_provider_used": ai_provider_used,
+        "ai_planning_warnings": ai_planning_warnings,
         "saved": False,
         "render_started": False,
     }

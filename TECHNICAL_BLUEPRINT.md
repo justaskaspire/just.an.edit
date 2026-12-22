@@ -320,3 +320,16 @@ These are deliberately not treated as settled facts:
 - Cache size, retention periods, and concurrency limits.
 
 Resolve these through small prototypes and tests before committing to production behavior.
+
+
+## Zero-cost provider catalogue and enforcement
+
+A curated provider catalogue records supported capabilities, free-access status, payment-method conditions, free-limit behavior, notes, and official documentation links. It distinguishes verified free allowances from conditional account-specific eligibility and excluded services. The default routing view exposes only verified offers; conditional providers require a separate account eligibility confirmation.
+
+The fail-closed policy currently:
+- permits OpenRouter only through `openrouter/free` or explicit `:free` model IDs;
+- permits Cloudflare Workers AI model IDs only when they are not on the documented paid-billing-only blocklist;
+- requires explicit Free-tier confirmation for Groq and Google Gemini;
+- rejects unknown providers, empty model IDs, paid billing-enabled accounts, and excluded providers.
+
+This is a policy foundation, not an automatic router or proof that an individual account is eligible. No adapter is activated, no credentials are configured, and no media is transmitted by catalogue checks. Provider terms and exact model eligibility must be revalidated before adding each adapter.

@@ -78,6 +78,7 @@ def test_visual_summary_and_opportunities_are_attached_as_context_only():
     storyboard = make_storyboard(duration=3, boundaries=())
     visual = StoryboardVisualAnalysis(
         frames=[VisualFrameAnalysis(
+            frame_id="asset-a:1.500",
             timestamp_seconds=1.5,
             description="A person walking outdoors",
             confidence=0.7,

@@ -26,14 +26,37 @@ def select_balanced_keyframes(
             f"max_frames must be between 1 and {MAX_VISUAL_ANALYSIS_FRAMES}"
         )
 
-    pending = [list(group) for group in frame_groups if group]
-    selected: list[T] = []
-    while len(selected) < max_frames:
+    groups = [list(group) for group in frame_groups if group]
+    allocations = [0] * len(groups)
+    allocated = 0
+    while allocated < max_frames:
         added_this_round = False
-        for group in pending:
-            if group and len(selected) < max_frames:
-                selected.append(group.pop(0))
+        for index, group in enumerate(groups):
+            if allocations[index] < len(group) and allocated < max_frames:
+                allocations[index] += 1
+                allocated += 1
                 added_this_round = True
         if not added_this_round:
             break
+
+    selected_by_group: list[list[T]] = []
+    for group, count in zip(groups, allocations):
+        if count == 0:
+            continue
+        if count == 1:
+            # A single slot should represent the asset, not automatically its opening.
+            indexes = [round((len(group) - 1) / 2)]
+        else:
+            indexes = [
+                round(index * (len(group) - 1) / (count - 1))
+                for index in range(count)
+            ]
+        selected_by_group.append([group[index] for index in indexes])
+
+    # Interleave the temporally spread selections so assets remain balanced.
+    selected: list[T] = []
+    for position in range(max((len(group) for group in selected_by_group), default=0)):
+        for group in selected_by_group:
+            if position < len(group) and len(selected) < max_frames:
+                selected.append(group[position])
     return selected

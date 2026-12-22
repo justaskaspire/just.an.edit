@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 from io import BytesIO
+from uuid import uuid4
 
 import pytest
 
@@ -474,3 +475,40 @@ def test_real_ffmpeg_burns_timed_captions_into_timeline_video(workspace):
     assert info.duration_seconds == pytest.approx(2.0, abs=0.15)
     assert output.is_file()
     assert not output.with_suffix(".captions.ass").exists()
+
+
+
+def test_ass_caption_writer_applies_real_background_boxes_and_escapes_text(tmp_path):
+    from core.models import Caption, Timeline
+    from editor.timeline_render import TimelineRenderService
+
+    timeline = Timeline(
+        project_id=uuid4(),
+        duration_seconds=5,
+        captions=[
+            Caption(
+                text="Hello {world},\nagain",
+                start_seconds=0.5,
+                end_seconds=2.5,
+                position="top",
+                text_color="#ABCDEF",
+                background_color="#123456",
+            ),
+            Caption(
+                text="No background",
+                start_seconds=2.5,
+                end_seconds=4.5,
+                background_color=None,
+            ),
+        ],
+    )
+    destination = tmp_path / "captions.ass"
+    TimelineRenderService._write_ass_captions(timeline, destination)
+    content = destination.read_text(encoding="utf-8")
+
+    assert "Style: Box,DejaVu Sans" in content
+    assert ",3,8,0,2,40,40,36,1" in content
+    assert "Dialogue: 0,0:00:00.50,0:00:02.50,Box," in content
+    assert r"\\4c&H00563412&" in content
+    assert r"Hello \\{world\\},\\Nagain" in content
+    assert "Dialogue: 0,0:00:02.50,0:00:04.50,Default," in content

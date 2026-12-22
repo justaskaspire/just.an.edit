@@ -679,7 +679,6 @@ def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, 
         calls["instruction"] = instruction
         calls["frame_count"] = len(frames)
         calls["frame_ids"] = [frame.frame_id for frame in frames]
-        calls["timestamps"] = [frame.timestamp_seconds for frame in frames]
         assert response_model is StoryboardVisualAnalysis
         return StoryboardVisualAnalysis(
             frames=[VisualFrameAnalysis(
@@ -765,6 +764,7 @@ def test_ai_visual_frame_budget_is_shared_across_videos(tmp_path, monkeypatch):
 
     async def fake_analyze(self, *, instruction, frames, response_model):
         calls["frame_ids"] = [frame.frame_id for frame in frames]
+        calls["timestamps"] = [frame.timestamp_seconds for frame in frames]
         assert response_model is StoryboardVisualAnalysis
         return StoryboardVisualAnalysis(
             frames=[

@@ -145,3 +145,45 @@ def test_visual_analysis_model_rejects_non_finite_values_and_unbounded_text():
             }],
             overall_summary="A scene.",
         )
+
+
+def test_provider_rejects_more_results_than_submitted_frames(monkeypatch):
+    from ai.visual_models import StoryboardVisualAnalysis
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            frame = {
+                "timestamp_seconds": 2.5,
+                "description": "A scene",
+                "confidence": 0.8,
+            }
+            return {"choices": [{"message": {"content": json.dumps({
+                "frames": [frame, frame],
+                "overall_summary": "A scene.",
+                "editing_opportunities": [],
+            })}}]}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, endpoint, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"jpeg").decode())
+    with pytest.raises(AIProviderError, match="unrequested or duplicate"):
+        asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
+            instruction="Describe this",
+            frames=[frame],
+            response_model=StoryboardVisualAnalysis,
+        ))

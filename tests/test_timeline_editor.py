@@ -338,3 +338,19 @@ def test_caption_rejects_invalid_range_and_out_of_timeline_timing(workspace):
         editor.add_caption(
             project.id, text="Too long", start_seconds=1, end_seconds=4
         )
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), -float("inf")])
+def test_add_clip_rejects_non_finite_positions_and_source_ranges(workspace, bad_value):
+    _, _, editor, project, video, _ = workspace
+    track = editor.create_track(project.id, TrackKind.VIDEO, "Main")
+    with pytest.raises(TimelineEditError, match="must be finite"):
+        editor.add_clip(
+            project.id, video.id, track.id,
+            timeline_start=bad_value, source_in=0, source_out=5,
+        )
+    with pytest.raises(TimelineEditError, match="must be finite"):
+        editor.add_clip(
+            project.id, video.id, track.id,
+            timeline_start=0, source_in=0, source_out=bad_value,
+        )

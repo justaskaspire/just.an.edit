@@ -42,18 +42,19 @@ PROVIDER_CATALOG: tuple[ProviderOffer, ...] = (
         provider_id="cloudflare_workers_ai",
         display_name="Cloudflare Workers AI",
         status=FreeAccessStatus.VERIFIED_FREE_ALLOWANCE,
-        capabilities=frozenset({
-            Capability.TEXT, Capability.VISION, Capability.SPEECH_TO_TEXT,
-            Capability.EMBEDDINGS,
-        }),
+        capabilities=frozenset({Capability.TEXT}),
         payment_method_required_for_free_use=False,
         hard_stop_at_free_limit=True,
         notes=(
             "Workers Free includes 10,000 Neurons/day; requests beyond the "
-            "allowance fail on Free. Some models require paid billing and are "
-            "not eligible. Verify each model against the current official list."
+            "allowance fail on Free. The current adapter allowlist contains "
+            "three text-generation models confirmed as available on Free. "
+            "Vision, transcription, and embeddings are not enabled here."
         ),
-        official_docs=("https://developers.cloudflare.com/workers-ai/platform/pricing/",),
+        official_docs=(
+            "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+            "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+        ),
     ),
     ProviderOffer(
         provider_id="openrouter",

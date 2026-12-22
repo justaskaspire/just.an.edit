@@ -59,7 +59,7 @@ class CreativeDecisionPlan(BaseModel):
     decisions: list[ShotDecision] = Field(max_length=24)
     transition_suggestions: list[TransitionSuggestion] = Field(default_factory=list, max_length=23)
     warnings: list[PlanningWarning] = Field(default_factory=list)
-    method_note: str = Field(min_length=1, max_length=800)
+    method_note: str = Field(min_length=1, max_length=1000)
     visual_context: str | None = Field(default=None, max_length=600)
     visual_opportunities: list[str] = Field(default_factory=list, max_length=8)
 

@@ -432,3 +432,7 @@ Higher reported confidence does not establish correctness. Remaining visual desc
 #### Variance inside tentative continuity groups
 
 For visual frames that share a model-assigned continuity-group label within the same source asset, the planner compares normalized non-empty activity and setting descriptions. If either descriptor varies across frames, it emits `continuity_observation_variance` for human review. This is deliberately not treated as proof of a contradiction: a continuous sequence can contain changing activities or settings, and the model's group label can itself be unreliable. The warning does not alter shot ordering, remove footage, or establish semantic continuity.
+
+#### Visible-subject label variance inside tentative continuity groups
+
+For frames sharing a model-assigned continuity-group label within one source asset, the planner compares normalized non-empty `visible_subjects` labels. If at least two frames have labels with no overlap, it emits `continuity_subject_variance`. This is only a review signal: subjects may enter or leave a scene, and the vision model may use different wording for the same subject. It is not face recognition, object identity tracking, or proof that continuity is broken. The warning does not change ordering, remove footage, or assert identities.

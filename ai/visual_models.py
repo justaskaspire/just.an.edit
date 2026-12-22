@@ -7,6 +7,7 @@ class VisualFrameAnalysis(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    frame_id: str = Field(min_length=1, max_length=100)
     timestamp_seconds: float = Field(ge=0, allow_inf_nan=False)
     description: str = Field(min_length=1, max_length=500)
     visible_subjects: list[str] = Field(default_factory=list, max_length=12)

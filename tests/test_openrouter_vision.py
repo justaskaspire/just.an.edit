@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 
@@ -28,8 +29,7 @@ def test_provider_accepts_free_router_and_explicit_free_models():
     assert OpenRouterVisionProvider("key", model="google/gemma:free").model == "google/gemma:free"
 
 
-@pytest.mark.asyncio
-async def test_sends_bounded_base64_frames_and_validates_structured_response(monkeypatch):
+def test_sends_bounded_base64_frames_and_validates_structured_response(monkeypatch):
     captured = {}
 
     class FakeResponse:
@@ -56,11 +56,11 @@ async def test_sends_bounded_base64_frames_and_validates_structured_response(mon
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
     frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"jpeg").decode())
-    result = await OpenRouterVisionProvider("secret").analyze_frames(
+    result = asyncio.run(OpenRouterVisionProvider("secret").analyze_frames(
         instruction="Make a calm travel montage",
         frames=[frame],
         response_model=VisionResult,
-    )
+    ))
 
     assert result.caption == "A person walking"
     assert captured["payload"]["model"] == "openrouter/free"
@@ -68,15 +68,14 @@ async def test_sends_bounded_base64_frames_and_validates_structured_response(mon
     assert image_part["image_url"]["url"].endswith(base64.b64encode(b"jpeg").decode())
 
 
-@pytest.mark.asyncio
-async def test_rejects_too_many_frames_and_bad_image_data():
+def test_rejects_too_many_frames_and_bad_image_data():
     provider = OpenRouterVisionProvider("secret")
     frames = [KeyframeThumbnail(float(i), "image/jpeg", "anBlZw==") for i in range(7)]
     with pytest.raises(AIProviderError):
-        await provider.analyze_frames(instruction="", frames=frames, response_model=VisionResult)
+        asyncio.run(provider.analyze_frames(instruction="", frames=frames, response_model=VisionResult))
     with pytest.raises(AIProviderError):
-        await provider.analyze_frames(
+        asyncio.run(provider.analyze_frames(
             instruction="",
             frames=[KeyframeThumbnail(0, "image/jpeg", "not base64!")],
             response_model=VisionResult,
-        )
+        ))

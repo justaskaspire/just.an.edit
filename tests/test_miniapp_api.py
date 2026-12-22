@@ -749,3 +749,51 @@ def test_ai_visual_opt_in_without_api_key_sends_no_frames(tmp_path, monkeypatch)
     assert response.status_code == 200
     assert response.json()["visual_analysis"] is None
     assert any("No frames were sent" in warning for warning in response.json()["visual_analysis_warnings"])
+
+
+def test_ai_visual_opt_in_is_blocked_when_openrouter_paid_billing_is_enabled(tmp_path, monkeypatch):
+    from ai.keyframe_extractor import KeyframeExtractor, KeyframeThumbnail
+    from ai.scene_analyzer import SceneAnalyzer
+    from ai.providers.openrouter_vision import OpenRouterVisionProvider
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Visual provider must not be constructed when paid billing is enabled")
+
+    monkeypatch.setattr(OpenRouterVisionProvider, "__init__", forbidden)
+    monkeypatch.setattr(SceneAnalyzer, "analyze", lambda self, path: [])
+    monkeypatch.setattr(
+        KeyframeExtractor,
+        "extract",
+        lambda self, path, timestamps: [KeyframeThumbnail(1.0, "image/jpeg", "anBlZw==")],
+    )
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        runtime = client.app.state.runtime
+        runtime.settings.bot_token = BOT_TOKEN
+        runtime.settings.openrouter_api_key = "test-key"
+        runtime.settings.openrouter_paid_billing_enabled = True
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "Paid billing guard"}, headers=headers
+        ).json()
+        project_id = __import__("uuid").UUID(project["id"])
+        storage_key = f"projects/{project_id}/media/clip.mp4"
+        media_path = runtime.media_storage.resolve(storage_key)
+        media_path.parent.mkdir(parents=True, exist_ok=True)
+        media_path.write_bytes(b"test video placeholder")
+        runtime.database.save_media_asset(MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.VIDEO,
+            original_filename="clip.mp4",
+            storage_key=storage_key,
+            size_bytes=22,
+            duration_seconds=6,
+        ))
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={"instruction": "Analyze the visuals", "analyze_visuals": True},
+            headers=headers,
+        )
+
+    assert response.status_code == 200
+    assert response.json()["visual_analysis"] is None
+    assert any("paid billing is marked enabled" in warning for warning in response.json()["visual_analysis_warnings"])

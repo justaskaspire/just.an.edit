@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import TypeVar
 
 import httpx
@@ -40,8 +41,8 @@ class CloudflareWorkersAIProvider(AIProvider):
         normalized_model = model.strip()
         if normalized_model not in CLOUDFLARE_FREE_MODELS:
             raise ValueError("Cloudflare model is not on the verified Free model allowlist.")
-        if timeout_seconds <= 0 or timeout_seconds > 60:
-            raise ValueError("timeout_seconds must be greater than 0 and at most 60.")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0 or timeout_seconds > 60:
+            raise ValueError("timeout_seconds must be finite, greater than 0, and at most 60.")
         self.account_id = account_id.strip()
         self.api_token = api_token.strip()
         self.model = normalized_model

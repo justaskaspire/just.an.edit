@@ -82,7 +82,7 @@ class CreativeDecisionPlanner:
                         scores.append(frame.story_relevance_score)
                     if frame.visual_interest_score is not None:
                         scores.append(frame.visual_interest_score)
-                score = sum(scores) / len(scores) if scores else None
+                score = round(sum(scores) / len(scores), 2) if scores else None
                 scene_items.append((score, original_order, storyboard, scene, frame))
                 original_order += 1
 
@@ -201,7 +201,7 @@ class CreativeDecisionPlanner:
                 "This is a deterministic, review-only proposal. Pace guidelines are initial "
                 "heuristics (fast 2.5s, normal 4s, slow 6s per shot), not universal rules. "
                 "Trims are centered on representative scene keyframes; a still frame cannot "
-                "establish motion or full story meaning. When visual scores exist, scenes are "
+                "establish motion or full story meaning; no story meaning is inferred from a still frame. When visual scores exist, scenes are "
                 "ranked by the mean of available frame-level relevance/interest scores; this is "
                 "a subjective model suggestion, not an objective quality measure."
             ),

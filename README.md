@@ -45,8 +45,8 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current phase: 6 — Audio & Captions (in progress)**  
-**Overall progress: 5 of 10 phases completed; Phase 6 implementation underway**
+**Phase 6 — Audio & Captions: implementation complete**  
+**Overall progress: Phases 1–7 have implementation milestones complete across their respective feature branches; Phases 8–10 remain. Feature branches are not merged.**
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
@@ -55,7 +55,7 @@ This is the intended architecture, not a claim that these components have alread
 | 3 | Project Manager | Projects, media assets, folders, autosave, recovery, duplication, and revisions. | ✅ Complete — implementation and 59 tests passed |
 | 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified on Fadehost; user confirmed single-clip and two-clip renders; CI passed |
 | 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed Mini App loads on Fadehost |
-| 6 | Audio & Captions | Original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | 🟡 In progress — audio mixing and timed caption implementation; 106 tests pass and Mini App build succeeds |
+| 6 | Audio & Captions | Original audio, music/sound-effect tracks, mixing, timed captions, and synchronization. | ✅ Complete — source audio controls, dedicated audio tracks, volume/mute/fades, timeline-aligned mixing, styled ASS captions, authenticated Mini App controls, FFmpeg integration coverage; latest CI `51165709045`: 107 tests passed and Mini App production build passed. Fadehost ASS/libass and live Phase 6 render compatibility remain unverified. |
 | 7 | AI Editing Brain | Instruction interpretation, media analysis, creative planning, and structured timeline generation. | ⚪ Not started |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Effects, color grading, keyframes, and richer creative tools. | ⚪ Not started |
@@ -93,11 +93,15 @@ GitHub Actions verified the Python tests, FFmpeg integration tests, and frontend
 
 The current `feature/audio-captions` branch implements per-clip audio volume, mute, and fades; source audio preservation; dedicated audio tracks; timeline placement and basic mixing; and audio metadata inspection for Telegram audio uploads. Timed captions are persisted in timeline revisions with start/end times, top/center/bottom placement, font size, text color, and optional outline/background treatment. The authenticated Mini App API supports caption create/update/delete, and the Mini App exposes add/edit/delete controls. The renderer burns captions using a generated ASS subtitle file and the FFmpeg `ass` filter; temporary caption files are removed after rendering.
 
-GitHub Actions on the current implementation passed the Mini App production build and **106 Python tests**, including real FFmpeg audio-mix and caption-render integration tests. This is CI verification, not a live Fadehost deployment test. Fadehost's FFmpeg build must still be checked for the ASS/libass filter before Phase 6 can be considered deployment-ready.
+GitHub Actions on `feature/audio-captions` passed the Mini App production build and **107 Python tests**, including real FFmpeg audio-mix and caption-render integration tests plus regression coverage for opaque caption backgrounds and safe ASS text escaping. The CI FFmpeg environment supports the ASS filter. This is CI verification, not a live Fadehost deployment test: Fadehost's FFmpeg build must still be checked for ASS/libass and the full Phase 6 render path before deployment readiness can be claimed.
+
+### Phase 6 acceptance result
+
+The scoped Phase 6 implementation is complete on `feature/audio-captions`. CI run `51165709045` passed 107 Python tests and the Mini App production build. The automated suite exercises real FFmpeg audio mixing and timed caption rendering, and verifies caption background-box styling and ASS escaping. This closes the implementation milestone; it does not certify Fadehost's FFmpeg/libass build or a live hosted render.
 
 ### Phase 6 scope
 
-Implement audio and caption capabilities on top of the Phase 5 timeline:
+Implemented audio and caption capabilities on top of the Phase 5 timeline:
 
 - Preserve or remove source audio per clip.
 - Add music and sound-effect assets as timeline audio clips.
@@ -108,7 +112,7 @@ Implement audio and caption capabilities on top of the Phase 5 timeline:
 - Expose usable audio/caption controls through the Telegram bot and Mini App where practical.
 - Add tests for audio presence, mixing, timing, fades, caption rendering, and unsupported cases.
 
-Phase 6 must remain usable without a paid AI provider. Start with deterministic editing controls and validated timeline data; AI-generated captions or audio decisions can be added in later phases.
+Phase 6 remains usable without any AI provider or paid API. Audio and caption edits use deterministic controls and validated timeline data; AI-generated captions or audio decisions are later-phase capabilities.
 
 ### Status key
 

@@ -895,3 +895,82 @@ def test_shot_rationale_is_never_silently_truncated():
         assert "weak pacing signal only" in shot.rationale
         assert "Activity only breaks equal visual-score ties." in shot.rationale
 
+
+
+def test_low_confidence_visual_frame_is_excluded_from_editorial_decisions():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="Uncertain ending suggestion",
+                confidence=0.3,
+                story_relevance_score=1.0,
+                visual_interest_score=1.0,
+                suggested_role="ending",
+                continuity_group="uncertain-group",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Higher confidence opening suggestion",
+                confidence=0.9,
+                story_relevance_score=0.6,
+                visual_interest_score=0.6,
+                suggested_role="opening",
+            ),
+        ],
+        overall_summary="One low-confidence and one higher-confidence observation.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a story sequence"),
+        visual_analysis=visual,
+    )
+
+    assert [shot.scene_index for shot in plan.decisions] == [second.index, first.index]
+    assert plan.decisions[0].suggested_role == "opening"
+    assert plan.decisions[1].suggested_role == "unspecified"
+    assert plan.decisions[1].visual_score is None
+    assert plan.decisions[1].continuity_group is None
+    assert any(w.code == "low_confidence_visual_evidence" for w in plan.warnings)
+
+
+def test_conflicting_visual_score_dimensions_are_withheld_not_averaged():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="Conflicting score evidence",
+                confidence=0.9,
+                story_relevance_score=0.1,
+                visual_interest_score=0.9,
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Consistent score evidence",
+                confidence=0.9,
+                story_relevance_score=0.6,
+                visual_interest_score=0.6,
+            ),
+        ],
+        overall_summary="The first frame has conflicting score dimensions.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Select the strongest moments"),
+        visual_analysis=visual,
+    )
+
+    assert [shot.scene_index for shot in plan.decisions] == [second.index, first.index]
+    assert plan.decisions[0].visual_score == 0.6
+    assert plan.decisions[1].visual_score is None
+    assert any(w.code == "conflicting_visual_scores" for w in plan.warnings)

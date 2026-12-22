@@ -100,88 +100,88 @@ class CreativeDecisionPlanner:
         warnings: list[PlanningWarning] = []
 
         for score, _, storyboard, scene, visual_frame in scene_items:
-                if len(decisions) >= self.MAX_DECISIONS:
-                    warnings.append(PlanningWarning(
-                        code="shot_plan_limit",
-                        message="The shot proposal is limited to 24 decisions; later scenes need review.",
-                    ))
-                    break
-                if remaining is not None and remaining <= 1e-9:
-                    break
-
-                scene_duration = scene.end_seconds - scene.start_seconds
-                if (
-                    not math.isfinite(scene_duration)
-                    or scene_duration <= 0
-                    or not math.isfinite(scene.keyframe_seconds)
-                ):
-                    warnings.append(PlanningWarning(
-                        code="invalid_scene_range",
-                        message=f"Skipped scene {scene.index} from {storyboard.filename}: invalid scene timing.",
-                    ))
-                    continue
-
-                selected_duration = min(scene_duration, pace_target)
-                if remaining is not None:
-                    selected_duration = min(selected_duration, remaining)
-                if not math.isfinite(selected_duration) or selected_duration <= 0:
-                    continue
-
-                # Center the proposed trim around the storyboard's representative
-                # keyframe, while keeping the source range inside the detected scene.
-                latest_start = scene.end_seconds - selected_duration
-                proposed_start = scene.keyframe_seconds - selected_duration / 2
-                source_start = min(max(proposed_start, scene.start_seconds), latest_start)
-                source_end = source_start + selected_duration
-                if (
-                    not math.isfinite(source_start)
-                    or not math.isfinite(source_end)
-                    or source_start < scene.start_seconds
-                    or source_end > scene.end_seconds + 1e-9
-                    or source_end <= source_start
-                ):
-                    warnings.append(PlanningWarning(
-                        code="unsafe_scene_trim",
-                        message=f"Skipped scene {scene.index} from {storyboard.filename}: proposed trim was outside the scene.",
-                    ))
-                    continue
-
-                trimmed = selected_duration + 1e-9 < scene_duration
-                if trimmed:
-                    rationale = (
-                        f"Trimmed to the {pace_target:.1f}s {intent.pace.value}-pace guideline "
-                        "and centered the range around the representative keyframe."
-                    )
-                else:
-                    rationale = "Kept the complete detected scene because it fits the selected pace guideline."
-
-                decisions.append(ShotDecision(
-                    asset_id=storyboard.asset_id,
-                    asset_name=storyboard.filename,
-                    scene_index=scene.index,
-                    source_in_seconds=source_start,
-                    source_out_seconds=source_end,
-                    timeline_start_seconds=cursor,
-                    duration_seconds=selected_duration,
-                    action="trim_to_pace" if trimmed else "keep_scene",
-                    rationale=(
-                        rationale + (
-                            f" Visual model score: {score:.2f}; subjective frame-level suggestion."
-                            if score is not None else ""
-                        )
-                    )[:240],
-                    visual_score=score,
-                    suggested_role=(visual_frame.suggested_role if visual_frame is not None else "unspecified"),
+            if len(decisions) >= self.MAX_DECISIONS:
+                warnings.append(PlanningWarning(
+                    code="shot_plan_limit",
+                    message="The shot proposal is limited to 24 decisions; later scenes need review.",
                 ))
-                cursor += selected_duration
-                if remaining is not None:
-                    remaining = max(0.0, remaining - selected_duration)
+                break
             if remaining is not None and remaining <= 1e-9:
                 break
-            if len(decisions) >= self.MAX_DECISIONS:
-                break
 
-        if not decisions:
+            scene_duration = scene.end_seconds - scene.start_seconds
+            if (
+                not math.isfinite(scene_duration)
+                or scene_duration <= 0
+                or not math.isfinite(scene.keyframe_seconds)
+            ):
+                warnings.append(PlanningWarning(
+                    code="invalid_scene_range",
+                    message=f"Skipped scene {scene.index} from {storyboard.filename}: invalid scene timing.",
+                ))
+                continue
+
+            selected_duration = min(scene_duration, pace_target)
+            if remaining is not None:
+                selected_duration = min(selected_duration, remaining)
+            if not math.isfinite(selected_duration) or selected_duration <= 0:
+                continue
+
+            # Center the proposed trim around the storyboard's representative
+            # keyframe, while keeping the source range inside the detected scene.
+            latest_start = scene.end_seconds - selected_duration
+            proposed_start = scene.keyframe_seconds - selected_duration / 2
+            source_start = min(max(proposed_start, scene.start_seconds), latest_start)
+            source_end = source_start + selected_duration
+            if (
+                not math.isfinite(source_start)
+                or not math.isfinite(source_end)
+                or source_start < scene.start_seconds
+                or source_end > scene.end_seconds + 1e-9
+                or source_end <= source_start
+            ):
+                warnings.append(PlanningWarning(
+                    code="unsafe_scene_trim",
+                    message=f"Skipped scene {scene.index} from {storyboard.filename}: proposed trim was outside the scene.",
+                ))
+                continue
+
+            trimmed = selected_duration + 1e-9 < scene_duration
+            if trimmed:
+                rationale = (
+                    f"Trimmed to the {pace_target:.1f}s {intent.pace.value}-pace guideline "
+                    "and centered the range around the representative keyframe."
+                )
+            else:
+                rationale = "Kept the complete detected scene because it fits the selected pace guideline."
+
+            decisions.append(ShotDecision(
+                asset_id=storyboard.asset_id,
+                asset_name=storyboard.filename,
+                scene_index=scene.index,
+                source_in_seconds=source_start,
+                source_out_seconds=source_end,
+                timeline_start_seconds=cursor,
+                duration_seconds=selected_duration,
+                action="trim_to_pace" if trimmed else "keep_scene",
+                rationale=(
+                    rationale + (
+                        f" Visual model score: {score:.2f}; subjective frame-level suggestion."
+                        if score is not None else ""
+                    )
+                )[:240],
+                visual_score=score,
+                suggested_role=(visual_frame.suggested_role if visual_frame is not None else "unspecified"),
+            ))
+            cursor += selected_duration
+            if remaining is not None:
+                remaining = max(0.0, remaining - selected_duration)
+        if remaining is not None and remaining <= 1e-9:
+            break
+        if len(decisions) >= self.MAX_DECISIONS:
+            break
+
+    if not decisions:
             warnings.append(PlanningWarning(
                 code="no_scene_decisions",
                 message="No detected storyboard scenes were available for a shot proposal.",

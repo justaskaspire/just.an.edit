@@ -19,8 +19,10 @@ type Workspace = { timeline: Timeline; media: Asset[] };
 type AIPlanPreview = {
   plan: { intent: Record<string, unknown>; warnings?: string[] };
   ai_provider_used: string | null;
+  ai_planning_requested: boolean;
   ai_planning_warnings: string[];
   visual_analysis: { overall_summary?: string; editing_opportunities?: string[] } | null;
+  visual_analysis_requested: boolean;
   visual_analysis_warnings: string[];
   storyboards?: Array<{
     filename: string;
@@ -423,7 +425,7 @@ export default function App() {
               <div><div className="section-kicker">AI EDITING BRAIN</div><h2>Plan this edit</h2></div>
               <span className="count-pill">PREVIEW</span>
             </div>
-            <p className="muted">Describe the result you want. AI can interpret your instructions using one of the four configured free providers.</p>
+            <p className="muted">Describe the result you want. Text planning and visual analysis have separate consent controls. Text planning may use one of the four configured free providers; visual analysis uses OpenRouter only when separately enabled.</p>
             <textarea
               value={aiInstruction}
               onChange={(event) => setAiInstruction(event.target.value)}
@@ -454,7 +456,8 @@ export default function App() {
             {aiPreview && (
               <div className="ai-preview-result">
                 <b>Plan preview</b>
-                <small>Provider: {aiPreview.ai_provider_used || "Local rule-based fallback"}</small>
+                <small>Text interpretation: {aiPreview.ai_provider_used || (aiPreview.ai_planning_requested ? "Local rule-based fallback" : "Local rule-based · no text provider used")}</small>
+                <small>Visual analysis: {aiPreview.visual_analysis ? "OpenRouter" : aiPreview.visual_analysis_requested ? "Not completed · see warning below" : "Not requested"}</small>
                 <pre>{JSON.stringify(aiPreview.plan.intent, null, 2)}</pre>
                 {(aiPreview.ai_planning_warnings ?? []).map((warning, index) => <small className="muted" key={`text-${index}`}>{warning}</small>)}
                 {aiPreview.visual_analysis && <div className="visual-preview"><b>Visual analysis</b><p>{aiPreview.visual_analysis.overall_summary || "Visual observations returned."}</p>{(aiPreview.visual_analysis.editing_opportunities ?? []).map((item, index) => <small key={index}>{item}</small>)}</div>}

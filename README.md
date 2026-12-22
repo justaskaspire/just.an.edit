@@ -154,3 +154,12 @@ This catalogue is intentionally conservative, not an exhaustive claim that every
 ### Capability-aware routing
 
 The provider router now filters configured adapters by task capability, provider catalogue support, explicit enablement, model eligibility, account Free-tier confirmation, and billing state. It supports a preferred-provider order without enabling providers automatically. It only falls back when an adapter raises the explicit `ProviderRouteUnavailable` or `FreeQuotaExceeded` signal; generic errors are surfaced immediately. There is no paid fallback path. Conditional providers such as Groq and Gemini additionally require an explicit per-account model allowlist. This router is infrastructure only: no production adapter is registered by default, and no provider call is made unless application code explicitly supplies enabled targets and executes a task.
+
+
+### Cloudflare Workers AI adapter
+
+A first Cloudflare Workers AI **text-only** adapter is implemented on `feature/ai-editing-brain`. It uses the OpenAI-compatible Chat Completions endpoint and validates responses against the requested Pydantic model. The adapter accepts only the three model IDs currently confirmed by Cloudflare's official Free-plan changelog: `@cf/zai-org/glm-4.7-flash`, `@cf/google/gemma-4-26b-a4b-it`, and `@cf/nvidia/nemotron-3-120b-a12b`. The adapter defaults to GLM 4.7 Flash.
+
+Cloudflare documents a 10,000-Neuron daily Free allocation; when exhausted, Free-plan requests fail rather than automatically upgrading. The adapter maps that quota error to a safe no-paid-fallback signal. It also maps temporary capacity errors to a safe fallback signal. It does not create a Worker, enable billing, add credits, register itself automatically, or send project data unless application code explicitly instantiates and calls it with credentials.
+
+Only text capability is currently exposed for Cloudflare in the provider catalogue. Although Workers AI has other vision, audio, and embedding models, this adapter does not claim those are eligible under the verified Free model allowlist. No Cloudflare API key or account ID has been added to hosting. The new adapter tests have been written but have not yet been executed by CI or locally.

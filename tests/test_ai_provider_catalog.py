@@ -27,14 +27,19 @@ def test_only_verified_providers_are_routable_by_default():
 
 def test_conditional_providers_require_explicit_account_confirmation():
     assert not is_zero_cost_eligible("groq", "openai/gpt-oss-20b")
-    assert is_zero_cost_eligible(
+    assert not is_zero_cost_eligible(
         "groq", "openai/gpt-oss-20b", account_free_tier_confirmed=True
+    )
+    assert is_zero_cost_eligible(
+        "groq", "openai/gpt-oss-20b", account_free_tier_confirmed=True,
+        approved_model_ids={"openai/gpt-oss-20b"},
     )
     assert not is_zero_cost_eligible(
         "google_gemini", "gemini-flash", account_free_tier_confirmed=False
     )
     assert is_zero_cost_eligible(
-        "google_gemini", "gemini-flash", account_free_tier_confirmed=True
+        "google_gemini", "gemini-flash", account_free_tier_confirmed=True,
+        approved_model_ids={"gemini-flash"},
     )
 
 

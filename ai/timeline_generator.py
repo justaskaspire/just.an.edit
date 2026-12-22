@@ -1,4 +1,5 @@
 """Create a conservative, editable first-draft timeline from project assets."""
+import math
 from uuid import UUID
 
 from core.models import (
@@ -43,8 +44,15 @@ class TimelineGenerator:
             if remaining is not None and remaining <= 0:
                 break
             if asset.kind == MediaKind.VIDEO:
-                if asset.duration_seconds is None or asset.duration_seconds <= 0:
-                    warnings.append(PlanningWarning(code="missing_duration", message=f"Skipped {asset.original_filename}: video duration is unknown."))
+                if (
+                    asset.duration_seconds is None
+                    or not math.isfinite(asset.duration_seconds)
+                    or asset.duration_seconds <= 0
+                ):
+                    warnings.append(PlanningWarning(
+                        code="invalid_video_duration",
+                        message=f"Skipped {asset.original_filename}: video duration is missing or invalid.",
+                    ))
                     continue
                 source_duration = asset.duration_seconds
                 if remaining is not None:
@@ -68,13 +76,30 @@ class TimelineGenerator:
         tracks = [video_track, image_track]
         if intent.include_music is True:
             if audio_assets:
-                audio_track.clips.append(Clip(
-                    asset_id=audio_assets[0].id,
-                    timeline_start=0,
-                    source_in=0,
-                    source_out=min(audio_assets[0].duration_seconds or cursor, cursor),
-                ))
-                assumptions.append(f"Selected the first available audio asset ({audio_assets[0].original_filename}) as the music candidate.")
+                selected_audio = audio_assets[0]
+                audio_duration = selected_audio.duration_seconds
+                if audio_duration is not None and (
+                    not math.isfinite(audio_duration) or audio_duration <= 0
+                ):
+                    warnings.append(PlanningWarning(
+                        code="invalid_audio_duration",
+                        message=f"Skipped {selected_audio.original_filename}: audio duration metadata is invalid.",
+                    ))
+                else:
+                    source_duration = min(audio_duration if audio_duration is not None else cursor, cursor)
+                    if source_duration > 0 and math.isfinite(source_duration):
+                        audio_track.clips.append(Clip(
+                            asset_id=selected_audio.id,
+                            timeline_start=0,
+                            source_in=0,
+                            source_out=source_duration,
+                        ))
+                        assumptions.append(f"Selected the first available audio asset ({selected_audio.original_filename}) as the music candidate.")
+                    else:
+                        warnings.append(PlanningWarning(
+                            code="invalid_audio_duration",
+                            message=f"Skipped {selected_audio.original_filename}: no safe audio duration is available.",
+                        ))
                 if len(audio_assets) > 1:
                     warnings.append(PlanningWarning(code="multiple_audio_assets", message="Only the first audio asset was selected; other audio choices need review."))
             else:

@@ -402,8 +402,8 @@ def test_provider_accepts_unique_timestamp_only_frames(monkeypatch):
         def json(self):
             return {"choices": [{"message": {"content": json.dumps({
                 "frames": [
-                    {"timestamp_seconds": 1.0, "description": "First scene", "confidence": 0.8},
-                    {"timestamp_seconds": 2.0, "description": "Second scene", "confidence": 0.9},
+                    {"frame_id": "legacy-frame-a", "timestamp_seconds": 1.0, "description": "First scene", "confidence": 0.8},
+                    {"frame_id": "legacy-frame-b", "timestamp_seconds": 2.0, "description": "Second scene", "confidence": 0.9},
                 ],
                 "overall_summary": "Two scenes.",
             })}}]}

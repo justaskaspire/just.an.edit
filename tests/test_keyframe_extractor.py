@@ -59,6 +59,8 @@ def test_validates_resource_limits():
         KeyframeExtractor(max_width=1000)
     with pytest.raises(ValueError):
         KeyframeExtractor(timeout_seconds=0)
+    with pytest.raises(ValueError):
+        KeyframeExtractor(timeout_seconds=float("nan"))
 
 
 def test_filters_non_finite_negative_and_duplicate_timestamps(tmp_path, monkeypatch):

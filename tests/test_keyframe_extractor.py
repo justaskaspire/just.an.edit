@@ -59,3 +59,21 @@ def test_validates_resource_limits():
         KeyframeExtractor(max_width=1000)
     with pytest.raises(ValueError):
         KeyframeExtractor(timeout_seconds=0)
+
+
+def test_filters_non_finite_negative_and_duplicate_timestamps(tmp_path, monkeypatch):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"video")
+    seen = []
+
+    def fake_run(command, **kwargs):
+        seen.append(command[command.index("-ss") + 1])
+        Path(command[-1]).write_bytes(b"jpeg")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("ai.keyframe_extractor.subprocess.run", fake_run)
+    result = KeyframeExtractor().extract(
+        source, [2.0, float("nan"), 1.0, 2.0, float("inf"), -1.0]
+    )
+    assert seen == ["1.000", "2.000"]
+    assert [item.timestamp_seconds for item in result] == [1.0, 2.0]

@@ -1,0 +1,62 @@
+"""Validated, provider-neutral models used by the AI editing planner."""
+from enum import StrEnum
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from core.models import Timeline
+
+
+class Pace(StrEnum):
+    SLOW = "slow"
+    NORMAL = "normal"
+    FAST = "fast"
+
+
+class EditingIntent(BaseModel):
+    """A normalized editing brief; unknown creative details stay unset."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    original_instruction: str = Field(min_length=1, max_length=4000)
+    style: str | None = Field(default=None, max_length=80)
+    pace: Pace = Pace.NORMAL
+    target_duration_seconds: float | None = Field(default=None, gt=0, le=3600)
+    include_music: bool | None = None
+    include_captions: bool | None = None
+    transition: str | None = None
+    aspect_ratio: str | None = None
+    constraints: list[str] = Field(default_factory=list)
+    unresolved_questions: list[str] = Field(default_factory=list)
+
+
+class MediaAnalysis(BaseModel):
+    """Technical facts from stored metadata, not visual scene recognition."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    asset_id: UUID
+    filename: str
+    kind: str
+    duration_seconds: float | None = None
+    width: int | None = None
+    height: int | None = None
+    frame_rate: float | None = None
+    has_audio: bool | None = None
+    observations: list[str] = Field(default_factory=list)
+
+
+class PlanningWarning(BaseModel):
+    code: str
+    message: str
+
+
+class EditingPlan(BaseModel):
+    """Reviewable draft. It is not saved or rendered automatically."""
+
+    project_id: UUID
+    intent: EditingIntent
+    timeline: Timeline
+    summary: str
+    assumptions: list[str] = Field(default_factory=list)
+    warnings: list[PlanningWarning] = Field(default_factory=list)

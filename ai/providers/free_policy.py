@@ -34,6 +34,7 @@ def is_zero_cost_eligible(
     *,
     account_free_tier_confirmed: bool = False,
     billing_enabled: bool = False,
+    approved_model_ids: frozenset[str] | set[str] | None = None,
 ) -> bool:
     """Return True only when the selected route is demonstrably zero-cost.
 
@@ -53,7 +54,7 @@ def is_zero_cost_eligible(
     if provider == "cloudflare_workers_ai":
         return model in CLOUDFLARE_FREE_MODELS and model not in CLOUDFLARE_PAID_ONLY_MODELS
     if provider in {"groq", "google_gemini"}:
-        # These providers expose account/model-specific quotas. Do not route
-        # until a user or trusted account check confirms the Free tier/model.
-        return account_free_tier_confirmed
+        # A Free-tier confirmation alone is insufficient: the exact model must
+        # also be explicitly approved for this account and task.
+        return account_free_tier_confirmed and approved_model_ids is not None and model in approved_model_ids
     return False

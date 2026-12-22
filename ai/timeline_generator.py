@@ -21,7 +21,15 @@ class TimelineGenerator:
         *,
         frame_rate: float = 30.0,
     ) -> EditingPlan:
-        if not math.isfinite(frame_rate) or not 0 < frame_rate <= 240:
+        try:
+            valid_frame_rate = (
+                not isinstance(frame_rate, bool)
+                and math.isfinite(frame_rate)
+                and 0 < frame_rate <= 240
+            )
+        except TypeError:
+            valid_frame_rate = False
+        if not valid_frame_rate:
             raise ValueError("Timeline frame rate must be finite and between 0 and 240 FPS.")
 
         project_assets = [asset for asset in assets if asset.project_id == project_id]
@@ -46,6 +54,7 @@ class TimelineGenerator:
         for asset in visual_assets:
             if remaining is not None and remaining <= 0:
                 break
+
             if asset.kind == MediaKind.VIDEO:
                 if (
                     asset.duration_seconds is None
@@ -58,18 +67,33 @@ class TimelineGenerator:
                     ))
                     continue
                 source_duration = asset.duration_seconds
-                if remaining is not None:
-                    source_duration = min(source_duration, remaining)
-                clip = Clip(asset_id=asset.id, timeline_start=cursor, source_in=0, source_out=source_duration)
-                video_track.clips.append(clip)
             else:
                 source_duration = self.IMAGE_HOLD_SECONDS
-                if remaining is not None:
-                    source_duration = min(source_duration, remaining)
+
+            if remaining is not None:
+                source_duration = min(source_duration, remaining)
+
+            clip_end = cursor + source_duration
+            if not math.isfinite(clip_end) or clip_end <= cursor:
+                warnings.append(PlanningWarning(
+                    code="timeline_duration_overflow",
+                    message=f"Skipped {asset.original_filename}: its duration would exceed the safe timeline range.",
+                ))
+                continue
+
+            clip = Clip(
+                asset_id=asset.id,
+                timeline_start=cursor,
+                source_in=0,
+                source_out=source_duration,
+            )
+            if asset.kind == MediaKind.VIDEO:
+                video_track.clips.append(clip)
+            else:
                 # Image clips use a synthetic source range as a duration carrier.
-                clip = Clip(asset_id=asset.id, timeline_start=cursor, source_in=0, source_out=source_duration)
                 image_track.clips.append(clip)
-            cursor += clip.timeline_duration
+
+            cursor = clip_end
             if remaining is not None:
                 remaining -= clip.timeline_duration
 

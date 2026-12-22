@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     cloudflare_account_id: str | None = None
     cloudflare_api_token: str | None = None
     cloudflare_text_model: str = "@cf/zai-org/glm-4.7-flash"
+    # True only after verifying Workers Free access without a payment card.
     cloudflare_free_plan_confirmed: bool = False
     cloudflare_paid_billing_enabled: bool = False
 

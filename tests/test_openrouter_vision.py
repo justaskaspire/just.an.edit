@@ -1,0 +1,82 @@
+import base64
+import json
+
+import httpx
+import pytest
+from pydantic import BaseModel, Field
+
+from ai.keyframe_extractor import KeyframeThumbnail
+from ai.providers.base import AIProviderError
+from ai.providers.openrouter_vision import OpenRouterVisionProvider
+
+
+class VisionResult(BaseModel):
+    caption: str = Field(min_length=1)
+
+
+def test_provider_rejects_paid_models_and_invalid_configuration():
+    with pytest.raises(ValueError):
+        OpenRouterVisionProvider("key", model="openai/some-paid-model")
+    with pytest.raises(ValueError):
+        OpenRouterVisionProvider(" ")
+    with pytest.raises(ValueError):
+        OpenRouterVisionProvider("key", timeout_seconds=100)
+
+
+def test_provider_accepts_free_router_and_explicit_free_models():
+    assert OpenRouterVisionProvider("key").model == "openrouter/free"
+    assert OpenRouterVisionProvider("key", model="google/gemma:free").model == "google/gemma:free"
+
+
+@pytest.mark.asyncio
+async def test_sends_bounded_base64_frames_and_validates_structured_response(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps({"caption": "A person walking"})}}]}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            captured["timeout"] = kwargs["timeout"]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, endpoint, **kwargs):
+            captured["endpoint"] = endpoint
+            captured["payload"] = kwargs["json"]
+            return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    frame = KeyframeThumbnail(2.5, "image/jpeg", base64.b64encode(b"jpeg").decode())
+    result = await OpenRouterVisionProvider("secret").analyze_frames(
+        instruction="Make a calm travel montage",
+        frames=[frame],
+        response_model=VisionResult,
+    )
+
+    assert result.caption == "A person walking"
+    assert captured["payload"]["model"] == "openrouter/free"
+    image_part = next(part for part in captured["payload"]["messages"][1]["content"] if part["type"] == "image_url")
+    assert image_part["image_url"]["url"].endswith(base64.b64encode(b"jpeg").decode())
+
+
+@pytest.mark.asyncio
+async def test_rejects_too_many_frames_and_bad_image_data():
+    provider = OpenRouterVisionProvider("secret")
+    frames = [KeyframeThumbnail(float(i), "image/jpeg", "anBlZw==") for i in range(7)]
+    with pytest.raises(AIProviderError):
+        await provider.analyze_frames(instruction="", frames=frames, response_model=VisionResult)
+    with pytest.raises(AIProviderError):
+        await provider.analyze_frames(
+            instruction="",
+            frames=[KeyframeThumbnail(0, "image/jpeg", "not base64!")],
+            response_model=VisionResult,
+        )

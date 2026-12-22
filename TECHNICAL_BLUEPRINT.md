@@ -1,9 +1,10 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption implementation in progress  
+**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption work in progress; Phase 7 AI planning foundation underway  
 **Repository:** `justaskaspire/just.an.edit`  
-**Current working branch:** `feature/audio-captions`
+**Phase 6 baseline branch:** `feature/audio-captions`  
+**Phase 7 working branch:** `feature/ai-editing-brain`
 
 This document records the decisions made for the first version of just.an.edit. It describes the intended product, not features that already exist.
 

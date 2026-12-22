@@ -419,3 +419,12 @@ The Mini App gathers extracted keyframes by source asset, then calls `select_bal
 ### Local frame-difference activity signal
 
 A separate local `MotionActivityAnalyzer` samples each analyzed video at 2 fps and computes per-scene mean/peak luminance difference using FFmpeg `tblend=all_mode=difference` and `signalstats`. The run is bounded to ten minutes, 1,200 samples, and 20 seconds. Results are low/moderate/high heuristic display bands plus sample counts and normalized means. This is not semantic motion recognition: camera movement, scene cuts, flicker, compression noise, and lighting changes can affect the signal. The Mini App exposes the measurements and the planner may apply a small pacing heuristic when a scene has at least three valid samples: low activity adds 5% to the pace target, moderate leaves it unchanged, and high activity reduces it by 10%. Sparse/invalid evidence leaves baseline pacing unchanged and emits a warning. When two scenes share the same suggested role and the same non-null visual score, measured activity is only a tie-breaker; visual score remains primary. This is not action recognition, semantic understanding, or a quality score; camera movement and recording artifacts can dominate the measurement. The output remains a review-only preview and never mutates the timeline, saves, renders, or transmits frames to an AI provider.
+
+### Visual confidence and score disagreement safeguards
+
+The Phase 7 creative planner now applies two conservative safeguards:
+
+1. Frames reporting confidence below 0.50 are not used for editorial role ordering, visual-score ordering, diversity comparisons, or continuity suggestions. A warning reports how many frames were excluded. The 0.50 cutoff is an explicit engineering heuristic applied to an uncalibrated model-reported value; it is not a statistical guarantee.
+2. If a frame's story-relevance and visual-interest scores differ by at least 0.50, the combined score is withheld and a warning is emitted. The planner does not average a large disagreement into an apparently precise score.
+
+Higher reported confidence does not establish correctness. Remaining visual descriptions, roles, and scores are still subjective model suggestions. These safeguards affect preview planning only; they do not save, render, or apply edits.

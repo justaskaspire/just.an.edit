@@ -23,6 +23,19 @@ def test_interpreter_extracts_explicit_editing_preferences():
     assert intent.unresolved_questions
 
 
+
+@pytest.mark.parametrize("duration_text", ["30s", "30 sec", "30secs", "30 seconds", "30.5s"])
+def test_interpreter_accepts_compact_duration_units(duration_text):
+    intent = InstructionInterpreter().interpret(f"Make a video for {duration_text}")
+    expected = 30.5 if "30.5" in duration_text else 30
+    assert intent.target_duration_seconds == expected
+
+
+def test_interpreter_does_not_match_duration_unit_prefixes():
+    intent = InstructionInterpreter().interpret("Make a video for 30secondsx")
+    assert intent.target_duration_seconds is None
+
+
 def test_interpreter_does_not_guess_unspecified_preferences():
     intent = InstructionInterpreter().interpret("Make a video from my clips")
     assert intent.style is None

@@ -459,7 +459,7 @@ export default function App() {
                 {aiPreview.storyboards?.some((item) => (item.motion_activity ?? []).length > 0) && <div className="subpanel">
                   <b>Local motion activity · measured locally</b>
                   <small>Frame-difference signal only. Camera movement, cuts, flicker, and compression noise can affect it; it does not identify actions or understand scene meaning.</small>
-                  {aiPreview.storyboards.flatMap((storyboard) => (storyboard.motion_activity ?? []).map((item, index) => (
+                  {(aiPreview.storyboards ?? []).flatMap((storyboard) => (storyboard.motion_activity ?? []).map((item, index) => (
                     <small key={`${storyboard.filename}-${index}`}>
                       {storyboard.filename} · {item.start_seconds.toFixed(1)}–{item.end_seconds.toFixed(1)}s · {item.level} activity · {item.sample_count} samples · mean {(item.mean_activity * 100).toFixed(1)}%
                     </small>

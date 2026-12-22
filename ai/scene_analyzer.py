@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-_PTS_TIME = re.compile(r"pts_time:([0-9]+(?:\\.[0-9]+)?)")
+_PTS_TIME = re.compile(r"pts_time:([0-9]+(?:\.[0-9]+)?)")
 
 
 class SceneAnalysisError(RuntimeError):

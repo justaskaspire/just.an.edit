@@ -240,7 +240,18 @@ class CreativeDecisionPlanner:
                 ))
                 continue
 
-            selected_duration = min(scene_duration, pace_target)
+            # Apply small, explicit role-based timing variation only when a visual
+            # role was actually supplied. These are review heuristics, not motion-aware cuts.
+            role = visual_frame.suggested_role if visual_frame is not None else "unspecified"
+            role_multiplier = {
+                "opening": 1.15,
+                "development": 1.0,
+                "unspecified": 1.0,
+                "transition": 0.85,
+                "ending": 1.15,
+            }.get(role, 1.0)
+            role_pace_target = pace_target * role_multiplier
+            selected_duration = min(scene_duration, role_pace_target)
             if remaining is not None:
                 selected_duration = min(selected_duration, remaining)
             if not math.isfinite(selected_duration) or selected_duration <= 0:
@@ -266,7 +277,7 @@ class CreativeDecisionPlanner:
             trimmed = selected_duration + 1e-9 < scene_duration
             if trimmed:
                 rationale = (
-                    f"Trimmed to the {pace_target:.1f}s {intent.pace.value}-pace guideline "
+                    f"Trimmed to a {role_pace_target:.1f}s {intent.pace.value}-pace role guideline "
                     "and centered the range around the representative keyframe."
                 )
             else:
@@ -376,7 +387,10 @@ class CreativeDecisionPlanner:
                 "objective quality measures or verified continuity relationships. Diversity scores "
                 "compare only available model-provided subject/activity/setting/composition labels "
                 "between adjacent proposed shots; they are descriptive differences, not quality scores, "
-                "and never reorder or remove shots."
+                "and never reorder or remove shots. When a visual role is supplied, shot duration uses "
+                "a small role-based variation (opening/ending 1.15x, transition 0.85x, other roles 1.0x) "
+                "of the requested pace guideline, capped by source-scene and target duration. This is "
+                "not motion-aware timing and never changes the requested overall pace."
             ),
             visual_context=visual_context,
             visual_opportunities=visual_opportunities,

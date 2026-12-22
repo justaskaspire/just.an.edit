@@ -16,7 +16,7 @@ type TimelineTransition = { id: string; track_id: string; from_clip_id: string; 
 type Caption = { id: string; text: string; start_seconds: number; end_seconds: number; position: "top" | "center" | "bottom"; font_size: number; text_color: string; background_color: string | null };
 type Timeline = { frame_rate: number; duration_seconds: number; tracks: Track[]; transitions: TimelineTransition[]; captions: Caption[] };
 type Workspace = { timeline: Timeline; media: Asset[] };
-type AIPlanPreview = { plan: { intent: Record<string, unknown>; warnings?: string[] }; ai_provider_used: string | null; ai_planning_warnings: string[]; saved: boolean; render_started: boolean };
+type AIPlanPreview = { plan: { intent: Record<string, unknown>; warnings?: string[] }; ai_provider_used: string | null; ai_planning_warnings: string[]; visual_analysis: { overall_summary?: string; editing_opportunities?: string[] } | null; visual_analysis_warnings: string[]; saved: boolean; render_started: boolean };
 
 const api = async (path: string, init: RequestInit = {}) => {
   const initData = window.Telegram?.WebApp?.initData ?? "";
@@ -71,6 +71,7 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [aiInstruction, setAiInstruction] = useState("");
   const [aiConsent, setAiConsent] = useState(false);
+  const [visualConsent, setVisualConsent] = useState(false);
   const [aiPreview, setAiPreview] = useState<AIPlanPreview | null>(null);
 
   const loadProjects = useCallback(async () => {
@@ -135,7 +136,7 @@ export default function App() {
     if (!aiConsent) throw new Error("Confirm the AI data-sharing notice before continuing.");
     const result = await api(`/api/miniapp/projects/${projectId}/ai/plan`, {
       method: "POST",
-      body: JSON.stringify({ instruction: aiInstruction.trim(), use_ai: true })
+      body: JSON.stringify({ instruction: aiInstruction.trim(), use_ai: aiConsent, analyze_visuals: visualConsent })
     });
     setAiPreview(result);
   }, "AI editing plan preview generated.");
@@ -379,7 +380,15 @@ export default function App() {
               />
               <span>I agree to send my instruction and basic technical media details (type, duration, dimensions and audio presence) to the selected AI provider. Video files, photos, thumbnails and filenames are not sent for this text-planning request.</span>
             </label>
-            <button className="wide-button" disabled={busy || !aiConsent || !aiInstruction.trim()} onClick={requestAIPlan}>
+            <label className="ai-consent visual-consent">
+              <input
+                type="checkbox"
+                checked={visualConsent}
+                onChange={(event) => setVisualConsent(event.target.checked)}
+              />
+              <span>Optional visual analysis: I separately agree to send up to 6 small storyboard thumbnails and my instruction to OpenRouter using a free model. This sends image content outside this app. It stays off unless I check this box.</span>
+            </label>
+            <button className="wide-button" disabled={busy || (!aiConsent && !visualConsent) || !aiInstruction.trim()} onClick={requestAIPlan}>
               ✳ Generate AI editing plan
             </button>
             {aiPreview && (
@@ -387,7 +396,9 @@ export default function App() {
                 <b>Plan preview</b>
                 <small>Provider: {aiPreview.ai_provider_used || "Local rule-based fallback"}</small>
                 <pre>{JSON.stringify(aiPreview.plan.intent, null, 2)}</pre>
-                {(aiPreview.ai_planning_warnings ?? []).map((warning, index) => <small className="muted" key={index}>{warning}</small>)}
+                {(aiPreview.ai_planning_warnings ?? []).map((warning, index) => <small className="muted" key={`text-${index}`}>{warning}</small>)}
+                {aiPreview.visual_analysis && <div className="visual-preview"><b>Visual analysis</b><p>{aiPreview.visual_analysis.overall_summary || "Visual observations returned."}</p>{(aiPreview.visual_analysis.editing_opportunities ?? []).map((item, index) => <small key={index}>{item}</small>)}</div>}
+                {(aiPreview.visual_analysis_warnings ?? []).map((warning, index) => <small className="muted" key={`visual-${index}`}>{warning}</small>)}
                 <small>Preview only · Not saved · No render started</small>
               </div>
             )}

@@ -216,6 +216,7 @@ class CreativeDecisionPlanner:
         # observations within one asset/group vary, surface that for human review;
         # do not assume the variation is an error or split/reorder the shots.
         continuity_observations: dict[tuple[UUID, str], dict[str, set[str]]] = {}
+        continuity_subject_frames: dict[tuple[UUID, str], list[set[str]]] = {}
         for _, _, storyboard, scene, frame, _ in scene_items:
             if frame is None or not frame.continuity_group:
                 continue
@@ -226,11 +227,22 @@ class CreativeDecisionPlanner:
             for field in ("activity", "setting"):
                 value = getattr(frame, field)
                 normalized = re.sub(
-                    r"\\s+", " ",
+                    r"\s+", " ",
                     re.sub(r"[^a-z0-9]+", " ", (value or "").lower())
                 ).strip()
                 if normalized:
                     fields[field].add(normalized)
+            subject_labels = {
+                re.sub(
+                    r"\s+", " ",
+                    re.sub(r"[^a-z0-9]+", " ", label.lower())
+                ).strip()
+                for label in frame.visible_subjects
+            }
+            subject_labels.discard("")
+            if subject_labels:
+                continuity_subject_frames.setdefault(key, []).append(subject_labels)
+
         varied_groups = [
             (key, fields) for key, fields in continuity_observations.items()
             if any(len(values) > 1 for values in fields.values())
@@ -242,6 +254,26 @@ class CreativeDecisionPlanner:
                     f"{len(varied_groups)} tentative continuity group(s) contain differing "
                     "activity or setting descriptions. This may reflect real scene changes "
                     "or an unreliable group label; continuity was not assumed as fact."
+                ),
+            ))
+
+        subject_variance_groups = []
+        for key, frames in continuity_subject_frames.items():
+            if len(frames) < 2:
+                continue
+            if any(
+                not left.intersection(right)
+                for index, left in enumerate(frames)
+                for right in frames[index + 1:]
+            ):
+                subject_variance_groups.append(key)
+        if subject_variance_groups:
+            warnings.append(PlanningWarning(
+                code="continuity_subject_variance",
+                message=(
+                    f"{len(subject_variance_groups)} tentative continuity group(s) contain "
+                    "non-overlapping visible-subject labels across frames. Subjects may enter, "
+                    "leave, or be described differently; this is not proof of an identity change."
                 ),
             ))
 

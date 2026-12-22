@@ -69,6 +69,8 @@ The AI planner should be modular. Its responsibilities are separated so that ana
 
 The current implementation defines an asynchronous, provider-neutral structured-output interface and an explicit registry. Provider implementations must return data validated against the requested Pydantic model. The registry does not auto-select or instantiate providers; an empty or absent provider selection means AI services are disabled. Provider adapters must not save project state or start render jobs. Provider-specific credentials, timeouts, quotas, privacy behavior, and free-tier limits must be reviewed before any real provider is integrated. The current project has no live provider adapter and requires no AI API key.
 
+The scene-analysis foundation uses FFmpeg's scene-change filter to return candidate boundary timestamps. It runs FFmpeg as a subprocess with a timeout, configurable threshold, and maximum result count. It does not retain decoded frames in Python memory. This is deterministic visual-change detection, not semantic understanding, and the analyzer is currently a standalone component rather than part of automatic upload intake or the `/ai` planning endpoint.
+
 ### Analysis levels
 
 **Automatic intake analysis**
@@ -284,7 +286,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) remains in progress on `feature/audio-captions`. Phase 7 (AI Editing Brain) is now being developed separately on `feature/ai-editing-brain`: deterministic instruction parsing, metadata-only media analysis, editable draft timeline generation, and preview-only bot/API entry points are implemented. Provider-backed semantic analysis and visual scene recognition are not implemented. The active hosting dashboard and live ASS/libass render capability still need confirmation.
+**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) remains in progress on `feature/audio-captions`. Phase 7 (AI Editing Brain) is now being developed separately on `feature/ai-editing-brain`: deterministic instruction parsing, metadata-only media analysis, editable draft timeline generation, and preview-only bot/API entry points are implemented. Provider-backed semantic analysis is not implemented. A standalone FFmpeg scene-boundary detector now identifies candidate visual changes, but is not yet connected to the planner or upload pipeline and does not perform semantic recognition. The active hosting dashboard and live ASS/libass render capability still need confirmation.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.

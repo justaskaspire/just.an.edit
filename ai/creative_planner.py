@@ -30,6 +30,22 @@ class ShotDecision(BaseModel):
     continuity_group: str | None = Field(default=None, min_length=1, max_length=60)
 
 
+class TransitionSuggestion(BaseModel):
+    """A review-only transition idea between two proposed shots."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    from_asset_name: str = Field(min_length=1, max_length=255)
+    from_scene_index: int = Field(ge=1)
+    to_asset_name: str = Field(min_length=1, max_length=255)
+    to_scene_index: int = Field(ge=1)
+    kind: Literal["cut", "dissolve"]
+    duration_seconds: float = Field(ge=0, le=2, allow_inf_nan=False)
+    rationale: str = Field(min_length=1, max_length=240)
+    requires_overlap: bool = False
+    renderer_supported: bool = True
+
+
 class CreativeDecisionPlan(BaseModel):
     """Reviewable shot sequence produced by deterministic editorial heuristics."""
 
@@ -39,6 +55,7 @@ class CreativeDecisionPlan(BaseModel):
     target_duration_seconds: float | None = Field(default=None, gt=0, le=3600, allow_inf_nan=False)
     estimated_duration_seconds: float = Field(ge=0, allow_inf_nan=False)
     decisions: list[ShotDecision] = Field(max_length=24)
+    transition_suggestions: list[TransitionSuggestion] = Field(default_factory=list, max_length=23)
     warnings: list[PlanningWarning] = Field(default_factory=list)
     method_note: str = Field(min_length=1, max_length=800)
     visual_context: str | None = Field(default=None, max_length=600)
@@ -190,6 +207,43 @@ class CreativeDecisionPlanner:
             if remaining is not None:
                 remaining = max(0.0, remaining - selected_duration)
 
+        transition_suggestions: list[TransitionSuggestion] = []
+        for previous, current in zip(decisions, decisions[1:]):
+            same_visual_group = (
+                previous.continuity_group is not None
+                and previous.continuity_group == current.continuity_group
+            )
+            use_dissolve = intent.pace == Pace.SLOW and not same_visual_group
+            if use_dissolve:
+                duration = min(0.5, previous.duration_seconds * 0.25, current.duration_seconds * 0.25)
+                rationale = (
+                    "A gentle dissolve is suggested for the slower pace. "
+                    "This is an editorial idea, not a measured visual-compatibility result."
+                )
+            elif same_visual_group:
+                duration = 0.0
+                rationale = (
+                    "A direct cut is suggested to preserve the tentatively matched visual "
+                    "continuity; the group label is not proof of continuity."
+                )
+            else:
+                duration = 0.0
+                rationale = (
+                    "A direct cut is the conservative default because visual compatibility "
+                    "between these shots is unknown."
+                )
+            transition_suggestions.append(TransitionSuggestion(
+                from_asset_name=previous.asset_name,
+                from_scene_index=previous.scene_index,
+                to_asset_name=current.asset_name,
+                to_scene_index=current.scene_index,
+                kind="dissolve" if use_dissolve else "cut",
+                duration_seconds=duration,
+                rationale=rationale,
+                requires_overlap=use_dissolve,
+                renderer_supported=True,
+            ))
+
         if not decisions:
             warnings.append(PlanningWarning(
                 code="no_scene_decisions",
@@ -215,6 +269,7 @@ class CreativeDecisionPlanner:
             target_duration_seconds=intent.target_duration_seconds,
             estimated_duration_seconds=cursor,
             decisions=decisions,
+            transition_suggestions=transition_suggestions,
             warnings=warnings,
             method_note=(
                 "This is a deterministic, review-only proposal. Pace guidelines are initial "

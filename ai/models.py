@@ -21,13 +21,13 @@ class EditingIntent(BaseModel):
     original_instruction: str = Field(min_length=1, max_length=4000)
     style: str | None = Field(default=None, max_length=80)
     pace: Pace = Pace.NORMAL
-    target_duration_seconds: float | None = Field(default=None, gt=0, le=3600)
+    target_duration_seconds: float | None = Field(default=None, gt=0, le=3600, allow_inf_nan=False)
     include_music: bool | None = None
     include_captions: bool | None = None
-    transition: str | None = None
-    aspect_ratio: str | None = None
-    constraints: list[str] = Field(default_factory=list)
-    unresolved_questions: list[str] = Field(default_factory=list)
+    transition: str | None = Field(default=None, max_length=40)
+    aspect_ratio: str | None = Field(default=None, max_length=20)
+    constraints: list[str] = Field(default_factory=list, max_length=20)
+    unresolved_questions: list[str] = Field(default_factory=list, max_length=10)
 
 
 class MediaAnalysis(BaseModel):

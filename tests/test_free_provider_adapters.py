@@ -30,6 +30,7 @@ def gemini_provider(**kwargs):
         api_key="secret",
         free_tier_confirmed=True,
         approved_model_ids=frozenset({"gemini-3.8-flash"}),
+        allow_google_data_use=True,
         **kwargs,
     )
 

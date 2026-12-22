@@ -1247,3 +1247,41 @@ def test_visual_frame_timestamp_mismatch_is_ignored_even_when_id_matches():
         if item.code == "visual_frame_timestamp_mismatch"
     )
     assert "ignored" in warning.message
+
+
+def test_visual_timestamp_tolerance_accepts_near_match_and_rejects_outside_boundary():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds + 0.049,
+                description="Within timestamp tolerance",
+                confidence=0.99,
+                suggested_role="opening",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds + 0.051,
+                description="Outside timestamp tolerance",
+                confidence=0.99,
+                suggested_role="ending",
+            ),
+        ],
+        overall_summary="One timestamp is within tolerance and one is outside it.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a story sequence"),
+        visual_analysis=visual,
+    )
+
+    decisions_by_scene = {item.scene_index: item for item in plan.decisions}
+    assert decisions_by_scene[first.index].suggested_role == "opening"
+    assert decisions_by_scene[second.index].suggested_role == "unspecified"
+    assert any(
+        warning.code == "visual_frame_timestamp_mismatch"
+        for warning in plan.warnings
+    )

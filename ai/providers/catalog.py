@@ -43,13 +43,14 @@ PROVIDER_CATALOG: tuple[ProviderOffer, ...] = (
         display_name="Cloudflare Workers AI",
         status=FreeAccessStatus.VERIFIED_FREE_ALLOWANCE,
         capabilities=frozenset({Capability.TEXT}),
-        payment_method_required_for_free_use=False,
+        payment_method_required_for_free_use=None,
         hard_stop_at_free_limit=True,
         notes=(
             "Workers Free includes 10,000 Neurons/day; requests beyond the "
-            "allowance fail on Free. The current adapter allowlist contains "
-            "three text-generation models confirmed as available on Free. "
-            "Vision, transcription, and embeddings are not enabled here."
+            "allowance fail on Free. Cloudflare's pricing docs do not establish "
+            "whether every account can activate this without a payment method, "
+            "so the user must confirm card-free Free-plan access. The current "
+            "adapter allowlist contains three Free text models only."
         ),
         official_docs=(
             "https://developers.cloudflare.com/workers-ai/platform/pricing/",

@@ -1,6 +1,7 @@
 """Bounded local extraction of small storyboard keyframe thumbnails."""
 from __future__ import annotations
 
+import math
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -48,7 +49,7 @@ class KeyframeExtractor:
             raise KeyframeExtractionError("Media file is missing or not a regular file")
 
         results: list[KeyframeThumbnail] = []
-        candidates = [value for value in timestamps if value >= 0]
+        candidates = sorted({value for value in timestamps if math.isfinite(value) and value >= 0})
         if len(candidates) > self.max_thumbnails:
             last = len(candidates) - 1
             indexes = [

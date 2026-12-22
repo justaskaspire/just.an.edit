@@ -213,3 +213,8 @@ The Phase 7 preview now has a bounded local audio-energy analyzer for a selected
 ### Preview-only music timing suggestions
 
 When local audio-energy analysis returns transient candidates, the shot planner checks whether any fall within 0.35 seconds of proposed internal cuts. It displays nearby candidates as optional timing suggestions and leaves every original shot duration and timeline position unchanged. Each marker can support at most one cut. The preview explicitly assumes the soundtrack starts at timeline zero; if that assumption is wrong, the suggestions are not synchronized. Energy transients are not confirmed beats or downbeats. Weak or missing matches retain the original pace-based timing and produce a warning. No timeline edits or renders are performed.
+
+
+### Local scene motion-activity measurements
+
+The AI preview now measures coarse frame-to-frame luminance differences locally for each detected video scene. FFmpeg samples at 2 frames per second, uses a difference blend and signal statistics, and aggregates the samples into low/moderate/high activity bands. Analysis is bounded to ten minutes, at most 1,200 samples, and a 20-second timeout. This signal is affected by camera movement, cuts, flicker, and compression noise; it does not identify actions, understand scene meaning, or prove that a scene is truly static. It is displayed as evidence only and does not yet change shot selection, pacing, timeline state, or rendering. No frames are uploaded to an AI provider for this analysis.

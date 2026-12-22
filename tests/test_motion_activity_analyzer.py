@@ -104,3 +104,5 @@ def test_motion_analyzer_validates_configuration():
         MotionActivityAnalyzer(sample_rate=0)
     with pytest.raises(ValueError):
         MotionActivityAnalyzer(timeout_seconds=0)
+    with pytest.raises(ValueError):
+        MotionActivityAnalyzer(timeout_seconds=float("nan"))

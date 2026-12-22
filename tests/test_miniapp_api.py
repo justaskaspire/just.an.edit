@@ -747,6 +747,92 @@ def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, 
     assert jobs == []
 
 
+def test_ai_visual_frame_budget_is_shared_across_videos(tmp_path, monkeypatch):
+    from ai.scene_analyzer import SceneBoundary, SceneAnalyzer
+    from ai.keyframe_extractor import KeyframeExtractor, KeyframeThumbnail
+    from ai.motion_activity_analyzer import MotionActivityAnalyzer
+    from ai.providers.openrouter_vision import OpenRouterVisionProvider
+    from ai.visual_models import StoryboardVisualAnalysis, VisualFrameAnalysis
+
+    calls = {}
+
+    def fake_extract(self, media_path, timestamps):
+        return [
+            KeyframeThumbnail(timestamp, "image/jpeg", "anBlZw==")
+            for timestamp in timestamps[:6]
+        ]
+
+    async def fake_analyze(self, *, instruction, frames, response_model):
+        calls["frame_ids"] = [frame.frame_id for frame in frames]
+        assert response_model is StoryboardVisualAnalysis
+        return StoryboardVisualAnalysis(
+            frames=[
+                VisualFrameAnalysis(
+                    frame_id=frame.frame_id,
+                    timestamp_seconds=frame.timestamp_seconds,
+                    description=f"Frame {index + 1}",
+                    confidence=0.8,
+                )
+                for index, frame in enumerate(frames)
+            ],
+            overall_summary="Frames sampled from both source videos.",
+        )
+
+    monkeypatch.setattr(
+        SceneAnalyzer, "analyze",
+        lambda self, media_path: [SceneBoundary(float(value)) for value in range(1, 8)],
+    )
+    monkeypatch.setattr(KeyframeExtractor, "extract", fake_extract)
+    monkeypatch.setattr(MotionActivityAnalyzer, "analyze_scenes", lambda self, path, scenes: [])
+    monkeypatch.setattr(OpenRouterVisionProvider, "analyze_frames", fake_analyze)
+
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        runtime = client.app.state.runtime
+        runtime.settings.bot_token = BOT_TOKEN
+        runtime.settings.openrouter_api_key = "test-key"
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "Balanced visual sample"}, headers=headers
+        ).json()
+        project_id = __import__("uuid").UUID(project["id"])
+        assets = []
+        for filename in ("first.mp4", "second.mp4"):
+            storage_key = f"projects/{project_id}/media/{filename}"
+            media_path = runtime.media_storage.resolve(storage_key)
+            media_path.parent.mkdir(parents=True, exist_ok=True)
+            media_path.write_bytes(b"test video placeholder")
+            asset = MediaAsset(
+                project_id=project_id,
+                kind=MediaKind.VIDEO,
+                original_filename=filename,
+                storage_key=storage_key,
+                size_bytes=22,
+                duration_seconds=8,
+            )
+            runtime.database.save_media_asset(asset)
+            assets.append(asset)
+
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={
+                "instruction": "Make a travel montage",
+                "analyze_visuals": True,
+            },
+            headers=headers,
+        )
+
+    assert response.status_code == 200
+    selected_ids = calls["frame_ids"]
+    assert len(selected_ids) == 6
+    asset_prefixes = [frame_id.split(":", 1)[0] for frame_id in selected_ids]
+    assert asset_prefixes == [
+        str(assets[0].id), str(assets[1].id),
+        str(assets[0].id), str(assets[1].id),
+        str(assets[0].id), str(assets[1].id),
+    ]
+    assert len(response.json()["visual_analysis"]["frames"]) == 6
+
+
 def test_ai_visual_opt_in_without_api_key_sends_no_frames(tmp_path, monkeypatch):
     from ai.providers.openrouter_vision import OpenRouterVisionProvider
 

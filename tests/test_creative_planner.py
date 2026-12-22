@@ -974,3 +974,46 @@ def test_conflicting_visual_score_dimensions_are_withheld_not_averaged():
     assert plan.decisions[0].visual_score == 0.6
     assert plan.decisions[1].visual_score is None
     assert any(w.code == "conflicting_visual_scores" for w in plan.warnings)
+
+
+def test_varying_observations_in_tentative_continuity_group_are_flagged():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="Person walking outdoors",
+                confidence=0.9,
+                activity="walking",
+                setting="outdoor street",
+                continuity_group="sequence-a",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Person sitting indoors",
+                confidence=0.9,
+                activity="sitting",
+                setting="indoor room",
+                continuity_group="sequence-a",
+            ),
+        ],
+        overall_summary="Two observations share a tentative continuity label.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a calm sequence"),
+        visual_analysis=visual,
+    )
+
+    warning = next(
+        item for item in plan.warnings
+        if item.code == "continuity_observation_variance"
+    )
+    assert "real scene changes" in warning.message
+    assert len(plan.decisions) == 2
+    # The warning is informational: it does not delete or reorder scenes.
+    assert [item.scene_index for item in plan.decisions] == [first.index, second.index]

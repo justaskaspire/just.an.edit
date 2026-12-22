@@ -8,6 +8,9 @@ from ai.providers.router import FreeQuotaExceeded, ProviderRouteUnavailable, Pro
 from ai.providers.vision_base import VisionAIProvider
 from ai.providers.openrouter_vision import OpenRouterVisionProvider
 from ai.providers.cloudflare_workers_ai import CloudflareWorkersAIProvider
+from ai.providers.groq import GroqProvider
+from ai.providers.gemini import GeminiProvider
+from ai.providers.openrouter_text import OpenRouterTextProvider
 
 __all__ = [
     "AIProvider",
@@ -16,6 +19,9 @@ __all__ = [
     "VisionAIProvider",
     "OpenRouterVisionProvider",
     "CloudflareWorkersAIProvider",
+    "GroqProvider",
+    "GeminiProvider",
+    "OpenRouterTextProvider",
     "Capability",
     "FreeAccessStatus",
     "ProviderOffer",

@@ -77,12 +77,14 @@ PROVIDER_CATALOG: tuple[ProviderOffer, ...] = (
         capabilities=frozenset({
             Capability.TEXT, Capability.VISION, Capability.SPEECH_TO_TEXT,
         }),
-        payment_method_required_for_free_use=False,
+        payment_method_required_for_free_use=None,
         hard_stop_at_free_limit=True,
         notes=(
-            "Groq documents a Free tier with model-specific limits. Never upgrade "
-            "to Developer/pay-as-you-go; confirm the account remains on Free and "
-            "use only models exposed under its Free Plan Limits."
+            "Groq publishes separate Free Plan Limits and Developer Plan Limits. "
+            "Exact model limits are account-specific. Public docs explain that "
+            "upgrading requires a payment method but do not fully establish card-free "
+            "eligibility for every account; confirm the account remains on Free. "
+            "Never upgrade to Developer/pay-as-you-go."
         ),
         official_docs=("https://console.groq.com/docs/rate-limits", "https://console.groq.com/docs/billing-faqs"),
     ),

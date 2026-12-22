@@ -228,3 +228,36 @@ def test_role_aware_sequence_places_opening_before_ending_even_with_lower_score(
     assert [item.scene_index for item in plan.decisions] == [opening.index, ending.index]
     assert [item.suggested_role for item in plan.decisions] == ["opening", "ending"]
     assert "verified continuity" in plan.method_note
+
+
+def test_continuity_group_is_carried_to_matching_shot_only():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="Person in a red jacket in a park",
+                confidence=0.8,
+                continuity_group="red-jacket-park",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Different indoor scene",
+                confidence=0.8,
+            ),
+        ],
+        overall_summary="Only the first frame has a tentative visual match label.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a sequence"),
+        visual_analysis=visual,
+    )
+
+    by_scene = {item.scene_index: item for item in plan.decisions}
+    assert by_scene[first.index].continuity_group == "red-jacket-park"
+    assert by_scene[second.index].continuity_group is None

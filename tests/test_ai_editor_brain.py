@@ -8,7 +8,11 @@ import ai.editor_brain as module
 class FakeAdapter:
     async def generate_structured(self, *, task, system_prompt, user_prompt, response_model):
         assert "private-name.mp4" not in user_prompt
+        assert "private/storage/key" not in user_prompt
+        assert "cHJpdmF0ZS1pbWFnZQ==" not in user_prompt
         assert "filename" not in user_prompt
+        assert "storage_key" not in user_prompt
+        assert "data_base64" not in user_prompt
         return response_model(
             original_instruction="model changed this",
             style="cinematic",
@@ -31,6 +35,9 @@ def test_ai_brain_sends_coarse_metadata_and_preserves_user_instruction(monkeypat
         media_metadata=[{
             "index": 1, "kind": "video", "duration_seconds": 8,
             "width": 1280, "height": 720, "has_audio": True,
+            "original_filename": "private-name.mp4",
+            "storage_key": "private/storage/key",
+            "data_base64": "cHJpdmF0ZS1pbWFnZQ==",
         }],
     ))
     assert provider == "openrouter"

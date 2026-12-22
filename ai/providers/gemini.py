@@ -21,10 +21,11 @@ class GeminiProvider(AIProvider):
         self,
         *,
         api_key: str,
-        model: str = "gemini-3.8-flash",
+        model: str = "gemini-3.6-flash",
         free_tier_confirmed: bool = False,
         paid_billing_enabled: bool = False,
         approved_model_ids: frozenset[str] | set[str] | None = None,
+        allow_google_data_use: bool = False,
         timeout_seconds: float = 30,
     ) -> None:
         if not is_zero_cost_eligible(
@@ -35,6 +36,8 @@ class GeminiProvider(AIProvider):
             approved_model_ids=approved_model_ids,
         ):
             raise ValueError("Gemini model/project is not approved for strict $0 Free-tier use.")
+        if not allow_google_data_use:
+            raise ValueError("Explicitly acknowledge Google Free-tier data-use terms before enabling Gemini.")
         if not api_key.strip():
             raise ValueError("Gemini API key is required.")
         if timeout_seconds <= 0 or timeout_seconds > 60:

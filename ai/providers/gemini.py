@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import TypeVar
 
 import httpx
@@ -40,8 +41,8 @@ class GeminiProvider(AIProvider):
             raise ValueError("Explicitly acknowledge Google Free-tier data-use terms before enabling Gemini.")
         if not api_key.strip():
             raise ValueError("Gemini API key is required.")
-        if timeout_seconds <= 0 or timeout_seconds > 60:
-            raise ValueError("timeout_seconds must be greater than 0 and at most 60.")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0 or timeout_seconds > 60:
+            raise ValueError("timeout_seconds must be finite, greater than 0, and at most 60.")
         self.api_key = api_key.strip()
         self.model = model.strip()
         self.timeout_seconds = timeout_seconds

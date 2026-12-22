@@ -437,3 +437,75 @@ def test_distinct_visual_descriptions_do_not_trigger_repetition_warning():
     )
 
     assert not any(item.code == "repeated_visual_descriptions" for item in plan.warnings)
+
+
+
+def test_diversity_score_compares_only_available_visual_descriptors_without_reordering():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="A person walking outdoors",
+                confidence=0.9,
+                visible_subjects=["person", "dog"],
+                activity="walking",
+                setting="park",
+                composition="wide shot",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="A close-up of a meal indoors",
+                confidence=0.9,
+                visible_subjects=["chef"],
+                activity="cooking",
+                setting="kitchen",
+                composition="close-up",
+            ),
+        ],
+        overall_summary="Two frames with different descriptive labels.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a varied montage"),
+        visual_analysis=visual,
+    )
+
+    assert [item.scene_index for item in plan.decisions] == [1, 2]
+    assert plan.decisions[0].diversity_score is None
+    assert plan.decisions[1].diversity_score == 1.0
+    assert "not quality scores" in plan.method_note
+
+
+def test_diversity_score_is_zero_when_adjacent_frames_share_all_available_labels():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    first, second = storyboard.scenes
+    frames = [
+        VisualFrameAnalysis(
+            frame_id=f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}",
+            timestamp_seconds=scene.keyframe_seconds,
+            description=f"Frame {index}",
+            confidence=0.9,
+            visible_subjects=["person", " bicycle "],
+            activity="riding",
+            setting="street",
+            composition="wide shot",
+        )
+        for index, scene in enumerate((first, second))
+    ]
+    visual = StoryboardVisualAnalysis(
+        frames=frames,
+        overall_summary="The same descriptive labels appear in both frames.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a montage"),
+        visual_analysis=visual,
+    )
+
+    assert plan.decisions[1].diversity_score == 0.0

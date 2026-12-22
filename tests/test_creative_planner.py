@@ -1142,3 +1142,75 @@ def test_same_continuity_label_in_different_assets_is_never_compared():
         for item in plan.warnings
     )
     assert len(plan.decisions) == 2
+
+
+def test_unknown_visual_frame_reference_is_ignored_with_warning():
+    storyboard = make_storyboard(duration=6, boundaries=())
+    scene = storyboard.scenes[0]
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id="not-a-frame-from-this-preview",
+                timestamp_seconds=scene.keyframe_seconds,
+                description="Unmatched model output",
+                confidence=0.99,
+                story_relevance_score=1.0,
+                suggested_role="opening",
+            ),
+        ],
+        overall_summary="Contains an unknown frame reference.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make an opening"),
+        visual_analysis=visual,
+    )
+
+    assert plan.decisions[0].suggested_role == "unspecified"
+    warning = next(
+        item for item in plan.warnings
+        if item.code == "unknown_visual_frame_reference"
+    )
+    assert "ignored" in warning.message
+
+
+def test_duplicate_visual_frame_references_are_all_ignored_as_ambiguous():
+    storyboard = make_storyboard(duration=6, boundaries=())
+    scene = storyboard.scenes[0]
+    frame_id = f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}"
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=frame_id,
+                timestamp_seconds=scene.keyframe_seconds,
+                description="First conflicting response",
+                confidence=0.99,
+                story_relevance_score=1.0,
+                suggested_role="opening",
+            ),
+            VisualFrameAnalysis(
+                frame_id=frame_id,
+                timestamp_seconds=scene.keyframe_seconds,
+                description="Second conflicting response",
+                confidence=0.99,
+                story_relevance_score=0.0,
+                suggested_role="ending",
+            ),
+        ],
+        overall_summary="Contains duplicate frame references.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a sequence"),
+        visual_analysis=visual,
+    )
+
+    assert plan.decisions[0].suggested_role == "unspecified"
+    assert plan.decisions[0].visual_score is None
+    warning = next(
+        item for item in plan.warnings
+        if item.code == "duplicate_visual_frame_reference"
+    )
+    assert "ignored as ambiguous" in warning.message

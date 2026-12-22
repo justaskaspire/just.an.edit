@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import time
+from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi.testclient import TestClient
@@ -499,6 +500,8 @@ def test_owner_can_preview_ai_plan_without_saving_or_rendering(tmp_path):
     assert response.json()["saved"] is False
     assert response.json()["render_started"] is False
     assert response.json()["plan"]["timeline"]["duration_seconds"] == 5
+    assert response.json()["storyboards"] == []
+    assert response.json()["scene_analysis_warnings"]
     assert timeline_after == timeline_before
     assert jobs == []
 
@@ -511,3 +514,52 @@ def test_ai_plan_preview_requires_owner_authentication(tmp_path):
             json={"instruction": "Make a video"},
         )
     assert response.status_code == 401
+
+
+
+def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monkeypatch):
+    from ai.scene_analyzer import SceneBoundary, SceneAnalyzer
+
+    monkeypatch.setattr(
+        SceneAnalyzer,
+        "analyze",
+        lambda self, media_path: [SceneBoundary(2.0), SceneBoundary(4.0)],
+    )
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "Storyboard preview"}, headers=headers
+        ).json()
+        runtime = client.app.state.runtime
+        project_id = __import__("uuid").UUID(project["id"])
+        storage_key = f"projects/{project_id}/media/clip.mp4"
+        media_path = runtime.media_storage.resolve(storage_key)
+        media_path.parent.mkdir(parents=True, exist_ok=True)
+        media_path.write_bytes(b"test video placeholder")
+        asset = MediaAsset(
+            project_id=project_id,
+            kind=MediaKind.VIDEO,
+            original_filename="clip.mp4",
+            storage_key=storage_key,
+            size_bytes=22,
+            duration_seconds=6,
+        )
+        runtime.database.save_media_asset(asset)
+        timeline_before = runtime.database.get_timeline(project_id)
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={"instruction": "Make a calm video"},
+            headers=headers,
+        )
+        timeline_after = runtime.database.get_timeline(project_id)
+        jobs = runtime.database.list_render_jobs(project_id)
+
+    assert response.status_code == 200
+    storyboard = response.json()["storyboards"][0]
+    assert storyboard["detected_boundaries"] == 2
+    assert [scene["keyframe_seconds"] for scene in storyboard["scenes"]] == [1, 3, 5]
+    assert response.json()["saved"] is False
+    assert response.json()["render_started"] is False
+    assert timeline_after == timeline_before
+    assert jobs == []

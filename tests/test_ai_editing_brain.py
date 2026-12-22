@@ -131,9 +131,13 @@ def test_timeline_generator_skips_video_with_non_finite_duration(bad_duration):
         original_filename="corrupt.mp4", storage_key="corrupt.mp4", size_bytes=10,
         duration_seconds=5,
     ).model_copy(update={"duration_seconds": bad_duration})
+    still = MediaAsset(
+        project_id=project_id, kind=MediaKind.IMAGE,
+        original_filename="still.jpg", storage_key="still.jpg", size_bytes=10,
+    )
     intent = InstructionInterpreter().interpret("Make a video")
-    plan = TimelineGenerator().generate(project_id, [video], intent)
-    assert not plan.timeline.tracks
+    plan = TimelineGenerator().generate(project_id, [video, still], intent)
+    assert all(track.kind != TrackKind.VIDEO for track in plan.timeline.tracks)
     assert any(w.code == "invalid_video_duration" for w in plan.warnings)
 
 

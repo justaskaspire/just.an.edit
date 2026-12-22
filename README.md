@@ -209,3 +209,7 @@ When optional visual analysis supplies a scene role, the preview varies the base
 
 
 The Phase 7 preview now has a bounded local audio-energy analyzer for a selected music asset when the instruction explicitly requests music. It extracts a low-rate mono energy envelope with FFmpeg, limits analysis to ten minutes, and returns up to 120 transient candidates for review. These are energy changes only—not verified beats, BPM, or musical downbeats—and the original audio is not sent to an AI provider. The analysis does not modify the timeline or start a render.
+
+### Preview-only music timing suggestions
+
+When local audio-energy analysis returns transient candidates, the shot planner checks whether any fall within 0.35 seconds of proposed internal cuts. It displays nearby candidates as optional timing suggestions and leaves every original shot duration and timeline position unchanged. Each marker can support at most one cut. The preview explicitly assumes the soundtrack starts at timeline zero; if that assumption is wrong, the suggestions are not synchronized. Energy transients are not confirmed beats or downbeats. Weak or missing matches retain the original pace-based timing and produce a warning. No timeline edits or renders are performed.

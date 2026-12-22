@@ -55,6 +55,10 @@ def test_scene_analyzer_validates_configuration():
         SceneAnalyzer(threshold=1.5)
     with pytest.raises(ValueError):
         SceneAnalyzer(timeout_seconds=0)
+    with pytest.raises(ValueError):
+        SceneAnalyzer(threshold=float("nan"))
+    with pytest.raises(ValueError):
+        SceneAnalyzer(timeout_seconds=float("nan"))
 
 
 def test_scene_analyzer_ignores_non_finite_timestamp(tmp_path):

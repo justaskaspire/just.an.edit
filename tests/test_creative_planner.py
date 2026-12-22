@@ -190,3 +190,41 @@ def test_unscored_scenes_keep_original_order_after_scored_scenes():
     assert [item.scene_index for item in plan.decisions] == [second.index, first.index]
     assert plan.decisions[0].visual_score == 0.9
     assert plan.decisions[1].visual_score is None
+
+
+def test_role_aware_sequence_places_opening_before_ending_even_with_lower_score():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    opening, ending = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{opening.keyframe_seconds:.3f}",
+                timestamp_seconds=opening.keyframe_seconds,
+                description="Opening establishing frame",
+                confidence=0.9,
+                story_relevance_score=0.2,
+                visual_interest_score=0.2,
+                suggested_role="opening",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{ending.keyframe_seconds:.3f}",
+                timestamp_seconds=ending.keyframe_seconds,
+                description="Closing frame",
+                confidence=0.9,
+                story_relevance_score=1.0,
+                visual_interest_score=1.0,
+                suggested_role="ending",
+            ),
+        ],
+        overall_summary="A possible opening and ending.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Create a beginning and ending"),
+        visual_analysis=visual,
+    )
+
+    assert [item.scene_index for item in plan.decisions] == [opening.index, ending.index]
+    assert [item.suggested_role for item in plan.decisions] == ["opening", "ending"]
+    assert "verified continuity" in plan.method_note

@@ -92,7 +92,7 @@ GitHub Actions verified the Python tests, FFmpeg integration tests, and frontend
 ### Phase 7 current checkpoint — 23 December 2026
 
 **Working branch:** `feature/ai-editing-brain`  
-**Branch head:** `7e768e347ba92e8a2d0cc5d4a6fa2bafd3dbbe96`.
+**Latest tested implementation commit:** `7e768e347ba92e8a2d0cc5d4a6fa2bafd3dbbe96` (documentation commits follow it).
 
 The rationale-length CI failure is fixed. Shot rationales are now composed compactly instead of being silently sliced at 240 characters; the tie-break explanation and weak-evidence caveat are preserved. A regression assertion checks that the complete explanation remains present and the rationale stays within its schema limit.
 

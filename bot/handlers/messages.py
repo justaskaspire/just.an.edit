@@ -560,9 +560,17 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         try:
             await message.bot.download(media, destination=temp_path)
             audio_info = None
+            video_info = None
             if kind == MediaKind.AUDIO:
                 audio_info = await asyncio.to_thread(
                     runtime.render_service.ffmpeg.probe_audio, temp_path
+                )
+            elif kind == MediaKind.VIDEO:
+                # Video duration and stream metadata are required by timeline
+                # validation and the AI editing planner. Probe before adopting
+                # the file so unsupported/corrupt media is not saved as unusable.
+                video_info = await asyncio.to_thread(
+                    runtime.render_service.ffmpeg.probe, temp_path
                 )
             asset = runtime.media_library.add_media_file(
                 project.id,
@@ -576,6 +584,17 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
                     "duration_seconds": audio_info.duration_seconds,
                     "audio_codec": audio_info.audio_codec,
                     "has_audio": True,
+                })
+                runtime.database.save_media_asset(asset)
+            elif video_info is not None:
+                asset = asset.model_copy(update={
+                    "duration_seconds": video_info.duration_seconds,
+                    "width": video_info.width,
+                    "height": video_info.height,
+                    "frame_rate": video_info.frame_rate,
+                    "video_codec": video_info.video_codec,
+                    "audio_codec": video_info.audio_codec,
+                    "has_audio": video_info.has_audio,
                 })
                 runtime.database.save_media_asset(asset)
         except Exception as exc:

@@ -53,7 +53,7 @@ The editor must follow the user's creative direction. AI should make routine dec
 
 ## 3. AI editing brain
 
-The AI planner should be modular. Its responsibilities are separated so that analysis, creative decisions, and rendering do not become one opaque operation.
+The AI planner should be modular. Its responsibilities are separated so that analysis, creative decisions, and rendering do not become one opaque operation. The current Phase 7 milestone adds a deterministic, review-only shot proposal from detected storyboard scenes, requested pace, and target duration. It is an initial editing-director foundation, not semantic story understanding and not an applied timeline edit.
 
 | Component | Responsibility |
 |---|---|
@@ -87,6 +87,8 @@ The scene-analysis foundation uses FFmpeg's scene-change filter to return candid
 The system must distinguish detected facts from AI interpretations. It must not claim to recognize an element or event when the analysis is uncertain.
 
 ### Decision policy
+
+The current `CreativeDecisionPlanner` proposes a bounded shot sequence from scene intervals. Its initial guidelines are fast 2.5 seconds, normal 4 seconds, and slow 6 seconds per shot; trims are centered around each scene's representative keyframe and constrained to that scene's source range. The target duration caps the final shot, and a warning is returned when detected scenes cannot meet the target. These are explicit starter heuristics, not universal editorial rules. The proposal is returned separately from the editable timeline and is not saved or rendered. Optional vision-model summary/opportunities are attached as context only; they do not establish story meaning or change shot selection. Semantic moment ranking, motion/blur quality, audio beat alignment, and user approval/application remain future work.
 
 - Make reversible, low-impact editing choices without interrupting the user.
 - Ask before high-impact choices such as removing a likely important scene, replacing user-selected music, or applying a crop that may discard important content.
@@ -286,7 +288,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) remains in progress on `feature/audio-captions`. Phase 7 (AI Editing Brain) is being developed separately on `feature/ai-editing-brain`: deterministic instruction parsing, metadata analysis, editable draft timeline generation, preview-only bot/API entry points, FFmpeg scene-boundary detection, storyboard generation, and bounded local keyframe extraction are implemented. An optional OpenRouter visual-analysis provider is wired to the authenticated planner behind the explicit `analyze_visuals` request flag (default `false`), with a free-only model guard. The Mini App now has separate explicit consent controls for text planning and visual analysis. Visual consent can send up to six bounded storyboard thumbnails and the instruction to OpenRouter; text consent sends only the instruction and coarse technical metadata. This provides optional frame descriptions, not a complete creative editing director. Narrative planning, audio understanding, and reliable editing decisions remain unfinished. The latest verified CI run (`51095729666`, commit `b4ebe2884ce19b0bb72bfa2958af06783f5d4541`) passed 230 Python tests and the Mini App production build. No provider credentials have been added to hosting and no live provider calls have been made. The active hosting dashboard and live ASS/libass render capability still need confirmation.
+**Progress:** Phases 1–5 complete. Phase 6 (Audio & Captions) remains in progress on `feature/audio-captions`. Phase 7 (AI Editing Brain) is being developed separately on `feature/ai-editing-brain`: deterministic instruction parsing, metadata analysis, editable draft timeline generation, preview-only bot/API entry points, FFmpeg scene-boundary detection, storyboard generation, and bounded local keyframe extraction are implemented. An optional OpenRouter visual-analysis provider is wired to the authenticated planner behind the explicit `analyze_visuals` request flag (default `false`), with a free-only model guard. The Mini App now has separate explicit consent controls for text planning and visual analysis. Visual consent can send up to six bounded storyboard thumbnails and the instruction to OpenRouter; text consent sends only the instruction and coarse technical metadata. This provides optional frame descriptions, not a complete creative editing director. Narrative planning, audio understanding, semantic moment ranking, and reliable editing decisions remain unfinished. A first deterministic shot-proposal layer now uses pace and target-duration heuristics, but it remains review-only and does not change the timeline. The latest verified CI run (`51095729666`, commit `b4ebe2884ce19b0bb72bfa2958af06783f5d4541`) passed 230 Python tests and the Mini App production build. No provider credentials have been added to hosting and no live provider calls have been made. The active hosting dashboard and live ASS/libass render capability still need confirmation.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.

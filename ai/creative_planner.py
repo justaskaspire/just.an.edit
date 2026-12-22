@@ -27,6 +27,7 @@ class ShotDecision(BaseModel):
     action: Literal["keep_scene", "trim_to_pace"]
     rationale: str = Field(min_length=1, max_length=240)
     visual_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    diversity_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     suggested_role: Literal["opening", "development", "transition", "ending", "unspecified"] = "unspecified"
     continuity_group: str | None = Field(default=None, min_length=1, max_length=60)
 
@@ -186,6 +187,37 @@ class CreativeDecisionPlanner:
                     message="No scene was confidently suggested as an ending; no ending shot was invented.",
                 ))
 
+        previous_visual_frame = None
+
+        def descriptor_value(value):
+            if value is None:
+                return None
+            normalized = re.sub(r"\\s+", " ", re.sub(r"[^a-z0-9]+", " ", value.lower())).strip()
+            return normalized or None
+
+        def diversity_between(previous, current):
+            if previous is None or current is None:
+                return None
+            comparisons = []
+            previous_subjects = {
+                descriptor_value(item) for item in previous.visible_subjects
+                if descriptor_value(item)
+            }
+            current_subjects = {
+                descriptor_value(item) for item in current.visible_subjects
+                if descriptor_value(item)
+            }
+            if previous_subjects and current_subjects:
+                comparisons.append(previous_subjects != current_subjects)
+            for field in ("activity", "setting", "composition"):
+                left = descriptor_value(getattr(previous, field))
+                right = descriptor_value(getattr(current, field))
+                if left is not None and right is not None:
+                    comparisons.append(left != right)
+            if not comparisons:
+                return None
+            return round(sum(comparisons) / len(comparisons), 2)
+
         for score, _, storyboard, scene, visual_frame in scene_items:
             if len(decisions) >= self.MAX_DECISIONS:
                 warnings.append(PlanningWarning(
@@ -243,6 +275,8 @@ class CreativeDecisionPlanner:
             if score is not None:
                 rationale += f" Visual model score: {score:.2f}; subjective frame-level suggestion."
 
+            diversity_score = diversity_between(previous_visual_frame, visual_frame)
+
             decisions.append(ShotDecision(
                 asset_id=storyboard.asset_id,
                 asset_name=storyboard.filename,
@@ -254,6 +288,7 @@ class CreativeDecisionPlanner:
                 action="trim_to_pace" if trimmed else "keep_scene",
                 rationale=rationale[:240],
                 visual_score=score,
+                diversity_score=diversity_score,
                 suggested_role=(
                     visual_frame.suggested_role if visual_frame is not None else "unspecified"
                 ),
@@ -261,6 +296,7 @@ class CreativeDecisionPlanner:
                     visual_frame.continuity_group if visual_frame is not None else None
                 ),
             ))
+            previous_visual_frame = visual_frame
             cursor += selected_duration
             if remaining is not None:
                 remaining = max(0.0, remaining - selected_duration)
@@ -337,7 +373,10 @@ class CreativeDecisionPlanner:
                 "ranked by suggested narrative role (opening, development, unspecified, "
                 "transition, ending), then by the mean of available frame-level relevance/interest "
                 "scores within each role. These are subjective frame-level suggestions, not "
-                "objective quality measures or verified continuity relationships."
+                "objective quality measures or verified continuity relationships. Diversity scores "
+                "compare only available model-provided subject/activity/setting/composition labels "
+                "between adjacent proposed shots; they are descriptive differences, not quality scores, "
+                "and never reorder or remove shots."
             ),
             visual_context=visual_context,
             visual_opportunities=visual_opportunities,

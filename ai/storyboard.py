@@ -74,7 +74,7 @@ class StoryboardGenerator:
                 index=index,
                 start_seconds=start,
                 end_seconds=end,
-                keyframe_seconds=(start + end) / 2,
+                keyframe_seconds=start + (end - start) / 2,
             )
             for index, (start, end) in enumerate(intervals, start=1)
         ]

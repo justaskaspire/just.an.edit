@@ -815,3 +815,83 @@ def test_sparse_motion_does_not_break_equal_visual_score_ties():
     )
 
     assert [shot.scene_index for shot in plan.decisions] == [first.index, second.index]
+
+def test_matching_continuity_labels_across_different_assets_do_not_imply_continuity():
+    first_storyboard = make_storyboard(duration=4, boundaries=())
+    second_storyboard = make_storyboard(duration=4, boundaries=())
+    first_scene = first_storyboard.scenes[0]
+    second_scene = second_storyboard.scenes[0]
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{first_storyboard.asset_id}:{first_scene.keyframe_seconds:.3f}",
+                timestamp_seconds=first_scene.keyframe_seconds,
+                description="Person standing near a building",
+                confidence=0.9,
+                continuity_group="same-label",
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{second_storyboard.asset_id}:{second_scene.keyframe_seconds:.3f}",
+                timestamp_seconds=second_scene.keyframe_seconds,
+                description="Person standing near a lake",
+                confidence=0.9,
+                continuity_group="same-label",
+            ),
+        ],
+        overall_summary="Two separate source videos reuse the same model label.",
+    )
+
+    plan = CreativeDecisionPlanner().plan(
+        [first_storyboard, second_storyboard],
+        EditingIntent(original_instruction="Make a calm sequence", pace=Pace.SLOW),
+        visual_analysis=visual,
+    )
+
+    assert len(plan.decisions) == 2
+    assert plan.decisions[0].asset_id != plan.decisions[1].asset_id
+    assert plan.transition_suggestions[0].kind == "dissolve"
+    assert plan.transition_suggestions[0].requires_overlap is True
+    assert "visual compatibility" in plan.transition_suggestions[0].rationale
+
+
+def test_shot_rationale_is_never_silently_truncated():
+    storyboard = make_storyboard(duration=12, boundaries=(6,))
+    first, second = storyboard.scenes
+    visual = StoryboardVisualAnalysis(
+        frames=[
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{first.keyframe_seconds:.3f}",
+                timestamp_seconds=first.keyframe_seconds,
+                description="First scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+                visual_interest_score=0.8,
+            ),
+            VisualFrameAnalysis(
+                frame_id=f"{storyboard.asset_id}:{second.keyframe_seconds:.3f}",
+                timestamp_seconds=second.keyframe_seconds,
+                description="Second scene",
+                confidence=0.9,
+                story_relevance_score=0.8,
+                visual_interest_score=0.8,
+            ),
+        ],
+        overall_summary="Two scored scenes.",
+    )
+    motion = {
+        (storyboard.asset_id, first.index): {"level": "high", "sample_count": 1200},
+        (storyboard.asset_id, second.index): {"level": "high", "sample_count": 1200},
+    }
+
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+        visual_analysis=visual,
+        motion_activity_by_scene=motion,
+    )
+
+    for shot in plan.decisions:
+        assert len(shot.rationale) <= 240
+        assert "weak pacing signal only" in shot.rationale
+        assert "Activity only breaks equal visual-score ties." in shot.rationale
+

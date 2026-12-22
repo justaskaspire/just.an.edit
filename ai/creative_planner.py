@@ -105,14 +105,16 @@ class CreativeDecisionPlanner:
     ) -> CreativeDecisionPlan:
         pace_target = self.PACE_TARGET_SECONDS[intent.pace]
         warnings: list[PlanningWarning] = []
-        expected_frame_ids = {
-            f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}"
+        expected_frame_timestamps = {
+            f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}": scene.keyframe_seconds
             for storyboard in storyboards
             for scene in storyboard.scenes
         }
+        expected_frame_ids = set(expected_frame_timestamps)
         visual_by_frame_id = {}
         low_confidence_frame_count = 0
         unknown_visual_frame_count = 0
+        timestamp_mismatch_count = 0
         duplicate_visual_frame_ids: set[str] = set()
         if visual_analysis is not None:
             candidate_frames = {}
@@ -131,6 +133,9 @@ class CreativeDecisionPlanner:
             # would silently trust whichever response happened to appear first.
             for frame_id, frame in candidate_frames.items():
                 if frame_id in duplicate_visual_frame_ids:
+                    continue
+                if abs(frame.timestamp_seconds - expected_frame_timestamps[frame_id]) > 0.05:
+                    timestamp_mismatch_count += 1
                     continue
                 if frame.confidence < self.MIN_VISUAL_CONFIDENCE_FOR_PLANNING:
                     low_confidence_frame_count += 1
@@ -188,6 +193,14 @@ class CreativeDecisionPlanner:
                 message=(
                     f"{len(duplicate_visual_frame_ids)} storyboard frame ID(s) had duplicate "
                     "visual results; all results for those IDs were ignored as ambiguous."
+                ),
+            ))
+        if timestamp_mismatch_count:
+            warnings.append(PlanningWarning(
+                code="visual_frame_timestamp_mismatch",
+                message=(
+                    f"{timestamp_mismatch_count} visual result(s) had timestamps more than "
+                    "0.05 seconds from their referenced storyboard frame; those results were ignored."
                 ),
             ))
         if conflicting_score_count:

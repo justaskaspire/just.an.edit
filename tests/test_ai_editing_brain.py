@@ -1,3 +1,4 @@
+import math
 from uuid import uuid4
 
 import pytest
@@ -199,3 +200,38 @@ def test_media_analysis_model_rejects_non_finite_numeric_values():
             asset_id=uuid4(), filename="clip.mp4", kind="video",
             frame_rate=float("inf"),
         )
+
+
+def test_timeline_generator_skips_clip_that_would_overflow_timeline():
+    project_id = uuid4()
+    first = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="first.mp4", storage_key="first.mp4", size_bytes=10,
+        duration_seconds=5,
+    ).model_copy(update={"duration_seconds": 1e308})
+    second = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="second.mp4", storage_key="second.mp4", size_bytes=10,
+        duration_seconds=5,
+    ).model_copy(update={"duration_seconds": 1e308})
+    intent = InstructionInterpreter().interpret("Make a video")
+    plan = TimelineGenerator().generate(project_id, [first, second], intent)
+    video_clips = [
+        clip for track in plan.timeline.tracks if track.kind == TrackKind.VIDEO
+        for clip in track.clips
+    ]
+    assert len(video_clips) == 1
+    assert math.isfinite(plan.timeline.duration_seconds)
+    assert any(w.code == "timeline_duration_overflow" for w in plan.warnings)
+
+
+def test_timeline_generator_rejects_boolean_frame_rate():
+    project_id = uuid4()
+    video = MediaAsset(
+        project_id=project_id, kind=MediaKind.VIDEO,
+        original_filename="clip.mp4", storage_key="clip.mp4", size_bytes=10,
+        duration_seconds=5,
+    )
+    intent = InstructionInterpreter().interpret("Make a video")
+    with pytest.raises(ValueError, match="Timeline frame rate"):
+        TimelineGenerator().generate(project_id, [video], intent, frame_rate=True)

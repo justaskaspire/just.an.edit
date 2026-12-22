@@ -109,22 +109,23 @@ class OpenRouterVisionProvider(VisionAIProvider):
             # The model may describe only frames that were actually submitted.
             submitted_timestamps = [frame.timestamp_seconds for frame in frames]
             returned_frames = getattr(validated, "frames", None)
-            if not isinstance(returned_frames, list) or not returned_frames:
-                raise AIProviderError("Vision provider returned no frame analyses.")
-            matched_timestamps: list[float] = []
-            for item in returned_frames:
-                timestamp = getattr(item, "timestamp_seconds", None)
-                if (
-                    not isinstance(timestamp, (int, float))
-                    or isinstance(timestamp, bool)
-                    or not timestamp == timestamp
-                    or timestamp in matched_timestamps
-                    or not any(abs(timestamp - known) <= 0.05 for known in submitted_timestamps)
-                ):
-                    raise AIProviderError(
-                        "Vision provider returned an invalid or unrequested frame timestamp."
-                    )
-                matched_timestamps.append(timestamp)
+            if returned_frames is not None:
+                if not isinstance(returned_frames, list) or not returned_frames:
+                    raise AIProviderError("Vision provider returned no frame analyses.")
+                matched_timestamps: list[float] = []
+                for item in returned_frames:
+                    timestamp = getattr(item, "timestamp_seconds", None)
+                    if (
+                        not isinstance(timestamp, (int, float))
+                        or isinstance(timestamp, bool)
+                        or not timestamp == timestamp
+                        or timestamp in matched_timestamps
+                        or not any(abs(timestamp - known) <= 0.05 for known in submitted_timestamps)
+                    ):
+                        raise AIProviderError(
+                            "Vision provider returned an invalid or unrequested frame timestamp."
+                        )
+                    matched_timestamps.append(timestamp)
             return validated
         except httpx.TimeoutException as exc:
             raise AIProviderError("OpenRouter vision request timed out.") from exc

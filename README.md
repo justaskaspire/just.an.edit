@@ -45,8 +45,8 @@ This is the intended architecture, not a claim that these components have alread
 
 ## Development roadmap & progress
 
-**Current focus: Phase 7 — AI Editing Brain (in progress)**  
-**Phase 6 — Audio & Captions remains in progress; 5 of 10 phases are fully complete.**
+**Current focus: Phase 6 — Audio & Captions (in progress)**  
+**Phase 7 — AI Editing Brain: implementation milestone complete (review-only scope); 6 of 10 phases are complete.**
 
 | # | Phase | What it covers | Status |
 |---|---|---|---|
@@ -56,7 +56,7 @@ This is the intended architecture, not a claim that these components have alread
 | 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified; user confirmed single-clip and two-clip renders; CI passed |
 | 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed the Mini App loads on the tested host |
 | 6 | Audio & Captions | Original audio, music, sound effects, mixing, captions, subtitles, and synchronization. | 🟡 In progress — audio mixing and timed caption implementation; 106 tests pass and Mini App build succeeds |
-| 7 | AI Editing Brain | Instruction interpretation, media analysis, creative planning, and structured timeline generation. | 🟡 In progress — deterministic planner, storyboard/keyframes, four-provider free-only text router, consent-gated OpenRouter vision, review-only shot sequencing, role/visual/motion pacing, local audio-energy and motion analysis, cut/transition suggestions, balanced six-frame visual sampling across videos, and validation hardening. Latest CI `51161619327`: 315 tests passed; Mini App build passed. |
+| 7 | AI Editing Brain | Instruction interpretation, bounded media analysis, creative planning, and reviewable edit proposals. | ✅ Complete — bounded review-only planning, four-provider $0-only text routing, separately consented OpenRouter vision, storyboard/keyframes, motion/audio evidence, shot sequencing, cut/transition advice, balanced six-frame sampling, privacy/identity validation, and no-save/no-render guarantees. Latest CI `51164353591`: 332 Python tests passed; Mini App production build passed. Semantic story understanding and applying proposals to the editable timeline are explicitly outside this milestone. |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Effects, color grading, keyframes, and richer creative tools. | ⚪ Not started |
 | 10 | Optimization & Release | Render reuse, resource monitoring, quality checks, recovery, security, testing, and release readiness. | ⚪ Not started |
@@ -92,7 +92,7 @@ GitHub Actions verified the Python tests, FFmpeg integration tests, and frontend
 ### Phase 7 current checkpoint — 23 December 2026
 
 **Working branch:** `feature/ai-editing-brain`  
-**Latest tested implementation commit:** `d9deb894fa384a628b35be96a8042a36454681cc`.
+**Latest verified commit:** `f2c6e48b5cec6c5fc63e12a373636be75d7124b5` (23 December 2026).
 
 The latest verified checkpoint clarifies automatic routing to an eligible configured free text provider and keeps text and visual opt-ins independent. The planner safely ignores malformed audio-evidence collections and objects with ambiguous truth values, and reports why beat-alignment suggestions were skipped. Shot rationales are now composed compactly instead of being silently sliced at 240 characters; the tie-break explanation and weak-evidence caveat are preserved. A regression assertion checks that the complete explanation remains present and the rationale stays within its schema limit.
 
@@ -101,9 +101,9 @@ A new balanced visual-frame selector distributes the OpenRouter six-frame reques
 
 The planner now treats model-generated continuity labels as source-asset-local: a label reused in two different videos cannot make the transition planner assume those shots are continuous. Cross-asset transitions therefore keep the conservative default unless there is evidence within the same source asset. Shot rationale composition was also shortened at the source and no longer slices completed text; tests verify the full motion caveats remain inside the 240-character schema limit.
 
-**Latest CI:** [run `51161619327`](https://github.com/justaskaspire/just.an.edit/actions/runs/51161619327) for the current tested branch head completed successfully. **315 Python tests passed**, with one warning; the Mini App TypeScript/Vite production build also passed. The suite also verifies that neither text nor vision providers are called without explicit opt-in, and that filenames, storage paths, and Base64 media data are excluded from text-provider prompts. The rationale, continuity, frame-identity, timestamp, and thumbnail-response privacy regressions remain covered.
+**Latest CI:** [run `51164353591`](https://github.com/justaskaspire/just.an.edit/actions/runs/51164353591) for commit `f2c6e48` completed successfully. **332 Python tests passed**, with one Starlette/httpx deprecation warning; the Mini App TypeScript/Vite production build also passed. The suite also verifies that neither text nor vision providers are called without explicit opt-in, and that filenames, storage paths, and Base64 media data are excluded from text-provider prompts. The rationale, continuity, frame-identity, timestamp, and thumbnail-response privacy regressions remain covered.
 
-**Current validation:** the current branch head `d9deb894fa384a628b35be96a8042a36454681cc` passed CI run `51161619327` (306 tests and Mini App build). The latest consent regressions verify that text and vision providers are not invoked by default and that private filenames, storage paths, and Base64 media data do not enter text-provider prompts; storyboard thumbnail bytes also remain excluded from Mini App responses. **Next:** finish the Phase 7 acceptance review for consent, provider routing, visual-evidence integrity, and preview-only behavior. Keep the preview review-only: no timeline mutation, save, or render from AI planning.
+**Acceptance result:** the current branch head `f2c6e48b5cec6c5fc63e12a373636be75d7124b5` passed CI run `51164353591` (332 tests and Mini App production build). The latest consent regressions verify that text and vision providers are not invoked by default and that private filenames, storage paths, and Base64 media data do not enter text-provider prompts; storyboard thumbnail bytes also remain excluded from Mini App responses. **Phase 7 exit boundary:** consent separation, provider routing, frame-reference integrity, and preview-only behavior are covered by automated tests. Phase 7 does not claim semantic story understanding, live-provider availability, automatic timeline application, saving, or rendering. Those capabilities require later phases and explicit user approval.
 
 **Provider and safety state:** The initial testing set remains Groq, OpenRouter, Google Gemini, and Cloudflare Workers AI; this is not a permanent provider limit. Maintain the strict $0-only rule and no paid fallback. No provider credentials are configured on hosting and no live provider calls or external media transmissions have been confirmed. Text and visual analysis require separate explicit consent. No merge or deployment has been performed.
 

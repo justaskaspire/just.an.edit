@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from typing import Literal
 from uuid import UUID
 
@@ -214,7 +215,19 @@ class CreativeDecisionPlanner:
                 ),
             ))
 
-        motion_by_scene = motion_activity_by_scene or {}
+        if motion_activity_by_scene is None:
+            motion_by_scene = {}
+        elif isinstance(motion_activity_by_scene, Mapping):
+            motion_by_scene = motion_activity_by_scene
+        else:
+            motion_by_scene = {}
+            warnings.append(PlanningWarning(
+                code="invalid_motion_evidence_map",
+                message=(
+                    "Local motion evidence was not supplied as a scene-keyed mapping; "
+                    "all motion evidence was ignored and baseline pacing was retained."
+                ),
+            ))
 
         def motion_sort_rank(storyboard, scene):
             measurement = motion_by_scene.get((storyboard.asset_id, scene.index))

@@ -674,6 +674,23 @@ def test_local_motion_evidence_applies_only_a_small_explicit_pacing_adjustment()
 
 
 
+
+def test_non_mapping_motion_evidence_is_ignored_safely():
+    storyboard = make_storyboard(duration=6, boundaries=())
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast montage", pace=Pace.FAST),
+        motion_activity_by_scene=[{"level": "high", "sample_count": 10}],
+    )
+    assert len(plan.decisions) == 1
+    assert plan.decisions[0].motion_activity_level is None
+    assert plan.decisions[0].motion_sample_count is None
+    assert any(
+        warning.code == "invalid_motion_evidence_map"
+        for warning in plan.warnings
+    )
+
+
 def test_unhashable_motion_levels_are_ignored_safely():
     storyboard = make_storyboard(duration=6, boundaries=())
     scene = storyboard.scenes[0]

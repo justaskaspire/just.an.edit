@@ -23,7 +23,7 @@ def test_extracts_bounded_small_jpegs_and_cleans_temporary_files(tmp_path, monke
     result = KeyframeExtractor(max_thumbnails=2).extract(source, [1.0, 2.0, 3.0])
 
     assert len(result) == 2
-    assert [item.timestamp_seconds for item in result] == [1.0, 2.0]
+    assert [item.timestamp_seconds for item in result] == [1.0, 3.0]
     assert all(item.mime_type == "image/jpeg" for item in result)
     assert all(item.data_base64 == "anBlZy1kYXRh" for item in result)
     assert all(not path.exists() for path in output_paths)

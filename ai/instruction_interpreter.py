@@ -38,9 +38,11 @@ class InstructionInterpreter:
                 break
 
         duration = None
-        match = re.search(r"\b(\d{1,4}(?:\.\d+)?)\s*(seconds?|secs?|s)(?![a-z])", text)
+        match = re.search(r"\b(\d{1,4}(?:\.\d+)?)[\s-]*(seconds?|secs?|s)(?![a-z])", text)
         if match:
             duration = float(match.group(1))
+            if not 0 < duration <= 3600:
+                raise ValueError("Target duration must be greater than 0 and no more than 3600 seconds.")
 
         include_music = True if any(x in text for x in ("add music", "with music", "background music")) else None
         if any(x in text for x in ("no music", "without music", "mute the music")):

@@ -519,7 +519,23 @@ def test_ai_plan_preview_requires_owner_authentication(tmp_path):
 def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monkeypatch):
     from ai.scene_analyzer import SceneBoundary, SceneAnalyzer
     from ai.keyframe_extractor import KeyframeExtractor, KeyframeThumbnail
+    from ai.motion_activity_analyzer import MotionActivityAnalyzer, SceneMotionActivity
 
+    monkeypatch.setattr(
+        MotionActivityAnalyzer,
+        "analyze_scenes",
+        lambda self, media_path, scenes: [
+            SceneMotionActivity(
+                start_seconds=scene.start_seconds,
+                end_seconds=scene.end_seconds,
+                sample_count=2,
+                mean_activity=0.025,
+                peak_activity=0.08,
+                level="moderate",
+            )
+            for scene in scenes
+        ],
+    )
     monkeypatch.setattr(
         KeyframeExtractor,
         "extract",
@@ -566,6 +582,8 @@ def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monk
     storyboard = response.json()["storyboards"][0]
     assert storyboard["detected_boundaries"] == 2
     assert [scene["keyframe_seconds"] for scene in storyboard["scenes"]] == [1, 3, 5]
+    assert len(storyboard["motion_activity"]) == 3
+    assert storyboard["motion_activity"][0]["level"] == "moderate"
     assert storyboard["keyframes"] == [{
         "frame_id": f"{asset.id}:1.000",
         "timestamp_seconds": 1.0,

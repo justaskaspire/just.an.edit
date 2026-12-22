@@ -6,6 +6,7 @@ account confirmations, model allowlists, and billing flags must all be present.
 from __future__ import annotations
 
 from ai.providers.catalog import Capability
+from ai.providers.free_policy import is_zero_cost_eligible
 from ai.providers.router import ProviderRouter, ProviderTarget
 from ai.providers.cloudflare_workers_ai import CloudflareWorkersAIProvider
 from ai.providers.gemini import GeminiProvider
@@ -24,7 +25,13 @@ def build_text_provider_router(settings) -> ProviderRouter:
     """Instantiate only providers whose explicit $0 safety gates are satisfied."""
     targets: list[ProviderTarget] = []
 
-    if settings.openrouter_api_key and not settings.openrouter_paid_billing_enabled:
+    if (
+        settings.openrouter_api_key
+        and is_zero_cost_eligible(
+            "openrouter", settings.openrouter_text_model,
+            billing_enabled=settings.openrouter_paid_billing_enabled,
+        )
+    ):
         adapter = OpenRouterTextProvider(
             api_key=settings.openrouter_api_key,
             model=settings.openrouter_text_model,
@@ -93,6 +100,12 @@ def build_text_provider_router(settings) -> ProviderRouter:
         and settings.cloudflare_api_token
         and settings.cloudflare_free_plan_confirmed
         and not settings.cloudflare_paid_billing_enabled
+        and is_zero_cost_eligible(
+            "cloudflare_workers_ai",
+            settings.cloudflare_text_model,
+            account_free_tier_confirmed=True,
+            billing_enabled=False,
+        )
     ):
         adapter = CloudflareWorkersAIProvider(
             account_id=settings.cloudflare_account_id,

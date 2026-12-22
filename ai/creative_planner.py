@@ -407,6 +407,7 @@ class CreativeDecisionPlanner:
                 unmatched_cuts += 1
                 continue
             offset, marker_index, timestamp, strength = min(candidates)
+            offset = round(offset, 3)
             used_marker_indexes.add(marker_index)
             audio_cut_suggestions.append(AudioCutSuggestion(
                 after_shot_index=index,
@@ -454,7 +455,7 @@ class CreativeDecisionPlanner:
                 "Deterministic, review-only proposal. Pace values (fast 2.5s, normal 4s, "
                 "slow 6s) are heuristics. A still frame cannot establish motion or no story meaning. "
                 "Visual role and frame scores are subjective suggestions, not verified continuity "
-                "or objective quality scores. Diversity labels compare descriptors only. Role-based "
+                "or quality scores. Diversity labels compare descriptors only. Role-based "
                 "timing is not motion-aware timing. Audio alignment uses nearby energy transients, "
                 "not confirmed beats, and assumes soundtrack start at timeline zero; suggestions "
                 "never move cuts or change the requested overall pace."

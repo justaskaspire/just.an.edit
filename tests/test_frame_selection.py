@@ -4,15 +4,15 @@ import pytest
 from ai.frame_selection import select_balanced_keyframes
 
 
-def test_select_balanced_keyframes_round_robins_across_assets():
-    first = ["a1", "a2", "a3", "a4"]
-    second = ["b1", "b2", "b3", "b4"]
+def test_select_balanced_keyframes_round_robins_and_spans_each_asset():
+    first = ["a1", "a2", "a3", "a4", "a5", "a6"]
+    second = ["b1", "b2", "b3", "b4", "b5", "b6"]
 
     selected = select_balanced_keyframes([first, second])
 
-    assert selected == ["a1", "b1", "a2", "b2", "a3", "b3"]
-    assert first == ["a1", "a2", "a3", "a4"]
-    assert second == ["b1", "b2", "b3", "b4"]
+    assert selected == ["a1", "b1", "a3", "b3", "a6", "b6"]
+    assert first == ["a1", "a2", "a3", "a4", "a5", "a6"]
+    assert second == ["b1", "b2", "b3", "b4", "b5", "b6"]
 
 
 def test_select_balanced_keyframes_handles_uneven_and_empty_assets():

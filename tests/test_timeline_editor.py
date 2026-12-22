@@ -354,3 +354,13 @@ def test_add_clip_rejects_non_finite_positions_and_source_ranges(workspace, bad_
             project.id, video.id, track.id,
             timeline_start=0, source_in=0, source_out=bad_value,
         )
+
+
+def test_add_clip_rejects_finite_values_that_overflow_frame_snapping(workspace):
+    _, _, editor, project, video, _ = workspace
+    track = editor.create_track(project.id, TrackKind.VIDEO, "Main")
+    with pytest.raises(TimelineEditError, match="safe numeric range"):
+        editor.add_clip(
+            project.id, video.id, track.id,
+            timeline_start=1e308, source_in=0, source_out=5,
+        )

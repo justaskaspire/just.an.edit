@@ -198,3 +198,7 @@ The review-only shot planner now reports incomplete visual narrative evidence in
 ### Repetition review in shot proposals
 
 When optional visual analysis returns identical normalized frame-description wording for multiple scenes, the planner adds a repetition-review warning. This is only a wording match, not proof that the footage is identical. The planner keeps every shot and does not silently remove or reorder scenes based on this signal. The Mini App displays the warning in the existing preview warning list.
+
+### Advisory shot-diversity signal
+
+The shot proposal now includes an optional descriptor-diversity score for each shot after the first when adjacent analyzed frames share comparable metadata. It compares only model-provided visible-subject labels, activity, setting, and composition. The score is the fraction of comparable descriptor categories that differ; it is not a quality score, proof of visual variety, or a reason to reorder/remove shots. Missing descriptors produce an unscored result. The Mini App labels it as descriptor diversity. This remains preview-only.

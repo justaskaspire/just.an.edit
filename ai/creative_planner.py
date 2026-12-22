@@ -27,6 +27,7 @@ class ShotDecision(BaseModel):
     rationale: str = Field(min_length=1, max_length=240)
     visual_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     suggested_role: Literal["opening", "development", "transition", "ending", "unspecified"] = "unspecified"
+    continuity_group: str | None = Field(default=None, min_length=1, max_length=60)
 
 
 class CreativeDecisionPlan(BaseModel):
@@ -180,6 +181,9 @@ class CreativeDecisionPlanner:
                 visual_score=score,
                 suggested_role=(
                     visual_frame.suggested_role if visual_frame is not None else "unspecified"
+                ),
+                continuity_group=(
+                    visual_frame.continuity_group if visual_frame is not None else None
                 ),
             ))
             cursor += selected_duration

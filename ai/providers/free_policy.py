@@ -52,7 +52,11 @@ def is_zero_cost_eligible(
     if provider == "openrouter":
         return model == "openrouter/free" or model.endswith(":free")
     if provider == "cloudflare_workers_ai":
-        return model in CLOUDFLARE_FREE_MODELS and model not in CLOUDFLARE_PAID_ONLY_MODELS
+        return (
+            account_free_tier_confirmed
+            and model in CLOUDFLARE_FREE_MODELS
+            and model not in CLOUDFLARE_PAID_ONLY_MODELS
+        )
     if provider in {"groq", "google_gemini"}:
         # A Free-tier confirmation alone is insufficient: the exact model must
         # also be explicitly approved for this account and task.

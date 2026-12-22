@@ -38,7 +38,7 @@ class InstructionInterpreter:
                 break
 
         duration = None
-        match = re.search(r"\b(\d{1,4}(?:\.\d+)?)[\s-]*(minutes?|mins?|seconds?|secs?|s)(?![a-z])", text)
+        match = re.search(r"(?<![\w.+-])(\d{1,4}(?:\.\d+)?)[\s-]*(minutes?|mins?|seconds?|secs?|s)(?![a-z])", text)
         if match:
             duration = float(match.group(1))
             if match.group(2).startswith(("min",)):

@@ -1,7 +1,7 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption work in progress; Phase 7 AI planning foundation in progress, with consent-gated text/visual planning and 313 passing CI tests on the latest verified implementation checkpoint  
+**Implementation status:** Phases 1–5 complete; Phase 6 audio and caption work in progress; Phase 7 AI planning foundation in progress, with consent-gated text/visual planning and 315 passing CI tests on the latest verified implementation checkpoint  
 **Repository:** `justaskaspire/just.an.edit`  
 **Phase 6 baseline branch:** `feature/audio-captions`  
 **Phase 7 working branch:** `feature/ai-editing-brain`
@@ -295,10 +295,10 @@ just.an.edit/
 - **Active branch:** `feature/ai-editing-brain`.
 - **Latest tested implementation commit:** `d9deb894fa384a628b35be96a8042a36454681cc`.
 - **Latest CI:** [run `51161619327`](https://github.com/justaskaspire/just.an.edit/actions/runs/51161619327) — **success**.
-- **Python tests:** 306 passed, 1 warning.
+- **Python tests:** 315 passed, 1 warning.
 - **Mini App:** TypeScript/Vite production build passed.
 - **Rationale regression:** fixed. The full motion tie-break sentence and weak-evidence caveat are retained within the 240-character `ShotDecision.rationale` limit; the regression test checks both required wording and the length bound.
-- **Latest verified CI:** run `51161619327` passed **313 Python tests**, with one warning; the Mini App production build passed. Commits `56995a8` and `d9deb89` add malformed audio-evidence collection handling and an ambiguous-truth-value regression test; both are covered by successful CI.
+- **Latest verified CI:** run `51161619327` passed **315 Python tests**, with one warning; the Mini App production build passed. Commits `56995a8` and `d9deb89` add malformed audio-evidence collection handling and an ambiguous-truth-value regression test; both are covered by successful CI.
 - **Asset-scoped continuity:** planner-generated continuity labels are now compared only when adjacent shots come from the same source asset. Reusing the same model label across two different videos no longer suppresses the conservative slow-pace dissolve suggestion. Regression test covers this cross-asset case.
 - **Complete shot rationale:** removed silent slicing of finished rationale strings. Compact text is composed up front, and regression coverage checks that both the motion caveat and full tie-break explanation remain present within the 240-character limit.
 - **Balanced vision sampling:** implemented in `ai/frame_selection.py`. The six-frame OpenRouter budget is selected round-robin across analyzed video assets, preserving per-asset order and preventing the first asset from starving later videos. Unit tests cover balanced, uneven, empty, single-asset, and invalid-budget cases. A Mini App route test confirms two videos receive alternating frames (three each) when both provide enough thumbnails. The maximum remains six frames and the visual-analysis opt-in is unchanged.

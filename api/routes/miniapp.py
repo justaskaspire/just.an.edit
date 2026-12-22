@@ -416,7 +416,7 @@ async def preview_ai_plan(
     storyboard_generator = StoryboardGenerator(max_scenes_per_asset=12)
     analyzed_videos = 0
     for asset in assets:
-        if asset.kind.value != "video" or not asset.duration_seconds:
+        if getattr(asset.kind, "value", asset.kind) != "video" or not asset.duration_seconds:
             continue
         if analyzed_videos >= 2:
             scene_warnings.append(

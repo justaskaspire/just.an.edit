@@ -326,14 +326,14 @@ class CreativeDecisionPlanner:
             trimmed = selected_duration + 1e-9 < scene_duration
             if trimmed:
                 rationale = (
-                    f"Trimmed to a {motion_pace_target:.1f}s {intent.pace.value}-pace role guideline "
-                    "and centered the range around the representative keyframe."
+                    f"Trimmed to {motion_pace_target:.1f}s {intent.pace.value}-pace role guideline; "
+                    "centered on the representative keyframe."
                 )
             else:
-                rationale = "Kept the complete detected scene because it fits the selected pace guideline."
+                rationale = "Kept the complete detected scene within the selected pace guideline."
 
             if score is not None:
-                rationale += f" Visual model score: {score:.2f}; subjective frame-level suggestion."
+                rationale += f" Visual score: {score:.2f}; subjective frame-level suggestion."
             if motion_level is not None:
                 rationale += f" Local motion: {motion_level} ({motion_samples} samples); weak pacing signal only."
                 if score is not None:

@@ -30,6 +30,8 @@ class ShotDecision(BaseModel):
     diversity_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     suggested_role: Literal["opening", "development", "transition", "ending", "unspecified"] = "unspecified"
     continuity_group: str | None = Field(default=None, min_length=1, max_length=60)
+    motion_activity_level: Literal["low", "moderate", "high"] | None = None
+    motion_sample_count: int | None = Field(default=None, ge=0, le=1200)
 
 
 class TransitionSuggestion(BaseModel):
@@ -95,6 +97,7 @@ class CreativeDecisionPlanner:
         *,
         visual_analysis=None,
         audio_energy_markers=None,
+        motion_activity_by_scene=None,
     ) -> CreativeDecisionPlan:
         pace_target = self.PACE_TARGET_SECONDS[intent.pace]
         visual_by_frame_id = {}
@@ -140,6 +143,7 @@ class CreativeDecisionPlanner:
                 )
             )
 
+        motion_by_scene = motion_activity_by_scene or {}
         remaining = intent.target_duration_seconds
         cursor = 0.0
         decisions: list[ShotDecision] = []
@@ -266,7 +270,24 @@ class CreativeDecisionPlanner:
                 "ending": 1.15,
             }.get(role, 1.0)
             role_pace_target = pace_target * role_multiplier
-            selected_duration = min(scene_duration, role_pace_target)
+            motion = motion_by_scene.get((storyboard.asset_id, scene.index))
+            motion_level = None
+            motion_samples = None
+            motion_multiplier = 1.0
+            if motion is not None:
+                motion_level = motion.get("level") if isinstance(motion, dict) else getattr(motion, "level", None)
+                motion_samples = motion.get("sample_count") if isinstance(motion, dict) else getattr(motion, "sample_count", None)
+                if motion_level not in {"low", "moderate", "high"} or not isinstance(motion_samples, int) or motion_samples < 3:
+                    motion_level = None
+                    motion_samples = None
+                    warnings.append(PlanningWarning(
+                        code="insufficient_motion_evidence",
+                        message=f"Scene {scene.index} from {storyboard.filename} has insufficient local motion samples; baseline pacing was retained.",
+                    ))
+                else:
+                    motion_multiplier = {"low": 1.05, "moderate": 1.0, "high": 0.90}[motion_level]
+            motion_pace_target = role_pace_target * motion_multiplier
+            selected_duration = min(scene_duration, motion_pace_target)
             if remaining is not None:
                 selected_duration = min(selected_duration, remaining)
             if not math.isfinite(selected_duration) or selected_duration <= 0:
@@ -292,7 +313,7 @@ class CreativeDecisionPlanner:
             trimmed = selected_duration + 1e-9 < scene_duration
             if trimmed:
                 rationale = (
-                    f"Trimmed to a {role_pace_target:.1f}s {intent.pace.value}-pace role guideline "
+                    f"Trimmed to a {motion_pace_target:.1f}s {intent.pace.value}-pace guideline "
                     "and centered the range around the representative keyframe."
                 )
             else:
@@ -300,6 +321,8 @@ class CreativeDecisionPlanner:
 
             if score is not None:
                 rationale += f" Visual model score: {score:.2f}; subjective frame-level suggestion."
+            if motion_level is not None:
+                rationale += f" Local motion: {motion_level} ({motion_samples} samples); weak pacing signal only."
 
             diversity_score = diversity_between(previous_visual_frame, visual_frame)
 
@@ -321,6 +344,8 @@ class CreativeDecisionPlanner:
                 continuity_group=(
                     visual_frame.continuity_group if visual_frame is not None else None
                 ),
+                motion_activity_level=motion_level,
+                motion_sample_count=motion_samples,
             ))
             previous_visual_frame = visual_frame
             cursor += selected_duration
@@ -456,7 +481,9 @@ class CreativeDecisionPlanner:
                 "slow 6s) are heuristics. A still frame cannot establish motion or no story meaning. "
                 "Visual role and frame scores are subjective suggestions, not verified continuity "
                 "or story meaning; diversity labels are not quality scores. Role-based "
-                "timing is not motion-aware timing. Audio alignment uses nearby energy transients, "
+                "timing is not motion-aware timing without at least three valid local samples; "
+                "when available, low/moderate/high activity applies only a small pacing heuristic, "
+                "not action recognition or a quality score. Audio alignment uses nearby energy transients, "
                 "not confirmed beats, and assumes soundtrack start at timeline zero; suggestions "
                 "never move cuts or change the requested overall pace."
             ),

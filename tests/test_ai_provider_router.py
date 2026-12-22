@@ -155,3 +155,18 @@ def test_execute_stops_after_all_free_routes_are_unavailable():
     with pytest.raises(AIProviderError, match="All eligible zero-cost providers were unavailable"):
         asyncio.run(router.execute(Capability.TEXT, operation))
     assert attempted == ["openrouter", "cloudflare_workers_ai"]
+
+def test_execute_does_not_fallback_on_unexpected_exception():
+    router = ProviderRouter([
+        target("openrouter", "openrouter/free", Capability.TEXT),
+        target("cloudflare_workers_ai", "@cf/zai-org/glm-4.7-flash", Capability.TEXT),
+    ])
+    attempted = []
+
+    async def operation(route):
+        attempted.append(route.provider_id)
+        raise RuntimeError("unexpected programming failure")
+
+    with pytest.raises(RuntimeError, match="unexpected programming failure"):
+        asyncio.run(router.execute(Capability.TEXT, operation))
+    assert attempted == ["openrouter"]

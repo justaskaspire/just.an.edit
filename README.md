@@ -206,3 +206,6 @@ The shot proposal now includes an optional descriptor-diversity score for each s
 ### Role-aware shot pacing
 
 When optional visual analysis supplies a scene role, the preview varies the baseline pace target modestly: opening and ending shots use 1.15×, transition shots 0.85×, and development/unspecified shots 1.0×. Each duration remains capped by the source scene and any requested total duration. Without a visual role, the original fast/normal/slow baseline is unchanged. This is a transparent editorial heuristic, not motion-aware timing or a claim about the scene's true importance; it remains preview-only.
+
+
+The Phase 7 preview now has a bounded local audio-energy analyzer for a selected music asset when the instruction explicitly requests music. It extracts a low-rate mono energy envelope with FFmpeg, limits analysis to ten minutes, and returns up to 120 transient candidates for review. These are energy changes only—not verified beats, BPM, or musical downbeats—and the original audio is not sent to an AI provider. The analysis does not modify the timeline or start a render.

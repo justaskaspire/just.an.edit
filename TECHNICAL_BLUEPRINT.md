@@ -384,3 +384,8 @@ Each proposed shot may carry a `diversity_score` relative to the previous propos
 ### Role-aware shot pacing
 
 The review-only creative planner applies modest duration multipliers only when optional visual analysis supplies a suggested role: opening and ending 1.15×, transition 0.85×, development/unspecified 1.0× of the selected fast/normal/slow baseline. The selected range is still bounded by source-scene duration and remaining requested target duration. If a role is unavailable, the baseline duration is unchanged. This is a transparent heuristic, not motion-aware timing, verified narrative importance, or a timeline mutation. The shot rationale reports the adjusted role guideline.
+
+
+### Local audio-energy candidates (Phase 7)
+
+When the interpreted instruction explicitly requests music and a stored audio asset exists, the preview can analyze the first audio asset locally with FFmpeg. The analyzer downsamples to a 100 Hz mono float stream, calculates 100 ms RMS windows, and returns a bounded list of local energy-transient candidates (maximum 120, ten-minute analysis cap, 20-second process timeout). Candidates are not verified musical beats or BPM. Silence, decode errors, missing files, and timeouts are surfaced as warnings. No audio bytes are sent to providers; no timeline edits or renders are started.

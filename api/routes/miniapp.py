@@ -543,6 +543,37 @@ async def preview_ai_plan(
                     f"Visual AI is unavailable: {str(exc)[:180]}"
                 )
 
+    # Analyze the selected music asset locally, and only when music was requested.
+    # These are energy-transient candidates, not verified musical beats or BPM.
+    audio_energy_markers = []
+    audio_analysis_warnings = []
+    if intent.include_music is True:
+        from ai.audio_energy_analyzer import AudioEnergyAnalyzer, AudioAnalysisError
+        audio_assets = [
+            asset for asset in assets
+            if getattr(asset.kind, "value", asset.kind) == "audio"
+        ]
+        if not audio_assets:
+            audio_analysis_warnings.append(
+                "Music-aware timing was requested, but the project has no stored audio asset."
+            )
+        else:
+            try:
+                audio_path = runtime.media_storage.resolve(audio_assets[0].storage_key)
+                markers = await asyncio.to_thread(AudioEnergyAnalyzer().analyze, audio_path)
+                audio_energy_markers = [
+                    {"timestamp_seconds": item.timestamp_seconds, "strength": item.strength}
+                    for item in markers
+                ]
+                if not audio_energy_markers:
+                    audio_analysis_warnings.append(
+                        "No clear audio-energy transients were detected; no beat positions were assumed."
+                    )
+            except (AudioAnalysisError, MediaStorageError, OSError, ValueError) as exc:
+                audio_analysis_warnings.append(
+                    f"Local audio-energy analysis unavailable: {str(exc)[:160]}"
+                )
+
     creative_decisions = CreativeDecisionPlanner().plan(
         storyboard_models, intent, visual_analysis=visual_analysis,
     )
@@ -550,6 +581,8 @@ async def preview_ai_plan(
     return {
         "plan": plan.model_dump(mode="json"),
         "creative_decisions": creative_decisions.model_dump(mode="json"),
+        "audio_energy_markers": audio_energy_markers,
+        "audio_analysis_warnings": audio_analysis_warnings,
         "media_analysis": [item.model_dump(mode="json") for item in analysis],
         "storyboards": storyboards,
         "scene_analysis_warnings": scene_warnings,

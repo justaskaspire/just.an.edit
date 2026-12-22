@@ -29,7 +29,7 @@ class AssetStoryboard(BaseModel):
 
 
 class StoryboardGenerator:
-    """Choose representative timestamps; does not extract or save image files."""
+    """Choose representative timestamps; extraction is handled by a separate service."""
 
     def __init__(self, *, max_scenes_per_asset: int = 12) -> None:
         if max_scenes_per_asset <= 0:
@@ -74,7 +74,7 @@ class StoryboardGenerator:
             for index, (start, end) in enumerate(intervals, start=1)
         ]
         note = (
-            "Keyframe timestamps are midpoint candidates only; no image was extracted. "
+            "Keyframe timestamps identify representative frame candidates. "
             "Scene boundaries indicate visual changes, not semantic scene understanding."
         )
         return AssetStoryboard(

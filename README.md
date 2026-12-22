@@ -184,3 +184,7 @@ The authenticated Mini App AI-plan request accepts `use_ai: true` to explicitly 
 
 
 The Mini App now includes an explicit AI text-planning consent checkbox. The user must enter an instruction and check the notice before the app sends the instruction plus coarse technical media details to the configured text provider. The notice states that files, photos, thumbnails, and filenames are not sent for this request. The result is displayed as a preview and remains unsaved/unrendered. Visual-frame analysis remains a separate feature and is not activated by this checkbox.
+
+### Review-only transition suggestions
+
+The AI editing preview now proposes a conservative transition between each adjacent shot. Normal/fast pacing defaults to a direct cut; slow pacing may suggest a short dissolve unless adjacent frames share the same tentative visual-continuity label. These are editorial suggestions only: they do not create timeline transitions, change clip positions, save, or render. A suggested dissolve requires overlapping clips; the current timeline renderer supports dissolve only, and the generated shot sequence is not automatically overlapped. Visual labels are model suggestions, not proof of identity or continuity. Tests cover the default cut, slow-pace dissolve advice, and same-group cut preference.

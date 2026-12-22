@@ -15,6 +15,8 @@ from aiogram.types import (
 )
 
 from bot.security import is_owner
+from ai.instruction_interpreter import InstructionInterpreter
+from ai.timeline_generator import TimelineGenerator
 from core.models import MediaKind, ProjectStatus, TrackKind, TransitionKind
 from core.runtime import Runtime
 
@@ -81,6 +83,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/timeline — inspect the active timeline\n"
             "/timeline add|move|trim|split|remove ... — edit clips\n"
             "/timeline transition <from_id> <to_id> <kind> <seconds> — add transition\n"
+            "/ai <instruction> — preview an AI-generated editing plan\n"
             "/render — render all videos in the active project\n"
             "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"
@@ -452,6 +455,45 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
                 "The render completed and is saved on the host, but Telegram could not "
                 f"deliver it ({type(exc).__name__}). Output size: {size_mb:.1f} MiB."
             )
+
+    @router.message(Command("ai"))
+    async def ai_plan(message: Message, command: CommandObject) -> None:
+        if not await allowed(message):
+            return
+        project = current_project()
+        if project is None:
+            await message.answer("Create or select a project first.")
+            return
+        instruction = (command.args or "").strip()
+        if not instruction:
+            await message.answer("Tell me what edit you want. Example: /ai Make a fast cinematic travel video with music.")
+            return
+        try:
+            intent = InstructionInterpreter().interpret(instruction)
+            assets = runtime.database.list_media_assets(project.id)
+            existing = runtime.timeline_editor.get_timeline(project.id)
+            plan = TimelineGenerator().generate(
+                project.id, assets, intent, frame_rate=existing.frame_rate
+            )
+        except (TypeError, ValueError) as exc:
+            await message.answer(f"I couldn't prepare that plan: {exc}")
+            return
+        lines = [
+            "AI editing draft — preview only",
+            plan.summary,
+            f"Style: {intent.style or 'not specified'}",
+            f"Pacing: {intent.pace.value}",
+            f"Music: {'requested' if intent.include_music is True else 'not requested' if intent.include_music is False else 'not specified'}",
+            f"Captions: {'requested' if intent.include_captions is True else 'not requested' if intent.include_captions is False else 'not specified'}",
+        ]
+        if plan.assumptions:
+            lines.extend(["", "Assumptions:", *[f"• {item}" for item in plan.assumptions]])
+        if plan.warnings:
+            lines.extend(["", "Needs attention:", *[f"• {item.message}" for item in plan.warnings]])
+        if intent.unresolved_questions:
+            lines.extend(["", "Questions:", *[f"• {item}" for item in intent.unresolved_questions]])
+        lines.extend(["", "Nothing was saved or rendered."])
+        await message.answer("\n".join(lines))
 
     @router.message(Command("status"))
     async def status(message: Message) -> None:

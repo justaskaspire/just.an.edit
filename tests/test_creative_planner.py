@@ -286,7 +286,7 @@ def test_slow_pace_suggests_preview_only_dissolve_when_no_shared_visual_group():
     assert suggestion.kind == "dissolve"
     assert suggestion.duration_seconds == 0.5
     assert suggestion.requires_overlap is True
-    assert "not a measured visual-compatibility result" in suggestion.rationale
+    assert "not a measured visual compatibility result" in suggestion.rationale
 
 
 def test_same_tentative_visual_group_prefers_cut_even_at_slow_pace():

@@ -567,7 +567,7 @@ def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monk
     assert storyboard["detected_boundaries"] == 2
     assert [scene["keyframe_seconds"] for scene in storyboard["scenes"]] == [1, 3, 5]
     assert storyboard["keyframes"] == [{
-        "frame_id": f"{project_id}:1.000",
+        "frame_id": f"{asset.id}:1.000",
         "timestamp_seconds": 1.0,
         "mime_type": "image/jpeg",
         "data_base64": "anBlZw==",
@@ -692,14 +692,15 @@ def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, 
         media_path = runtime.media_storage.resolve(storage_key)
         media_path.parent.mkdir(parents=True, exist_ok=True)
         media_path.write_bytes(b"test video placeholder")
-        runtime.database.save_media_asset(MediaAsset(
+        asset = MediaAsset(
             project_id=project_id,
             kind=MediaKind.VIDEO,
             original_filename="clip.mp4",
             storage_key=storage_key,
             size_bytes=22,
             duration_seconds=6,
-        ))
+        )
+        runtime.database.save_media_asset(asset)
         before = runtime.database.get_timeline(project_id)
         response = client.post(
             f"/api/miniapp/projects/{project['id']}/ai/plan",
@@ -722,7 +723,7 @@ def test_ai_visual_opt_in_uses_mock_provider_only_with_key_and_frames(tmp_path, 
     assert calls == {
         "instruction": "Make a calm travel montage",
         "frame_count": 1,
-        "frame_ids": [f"{project_id}:1.000"],
+        "frame_ids": [f"{asset.id}:1.000"],
     }
     assert before == after
     assert jobs == []

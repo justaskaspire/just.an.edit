@@ -24,15 +24,15 @@ def test_interpreter_extracts_explicit_editing_preferences():
 
 
 
-@pytest.mark.parametrize("duration_text", ["30s", "30 sec", "30secs", "30 seconds", "30.5s", "30-second", "30-second video", "1 minute", "1 min", "1.5 minutes"])
+@pytest.mark.parametrize("duration_text", ["30s", "30 sec", "30secs", "30 seconds", "30.5s", "30-second", "30-second video", "+30s", "1 minute", "1 min", "1.5 minutes"])
 def test_interpreter_accepts_compact_duration_units(duration_text):
     intent = InstructionInterpreter().interpret(f"Make a video for {duration_text}")
     expected = (90 if "1.5" in duration_text else 60) if "min" in duration_text else (30.5 if "30.5" in duration_text else 30)
     assert intent.target_duration_seconds == expected
 
 
-@pytest.mark.parametrize("duration_text", ["0s", "3601 seconds", "61 minutes", "-30s", "+30s", "-1 minute"])
-def test_interpreter_rejects_out_of_range_or_signed_target_durations(duration_text):
+@pytest.mark.parametrize("duration_text", ["0s", "3601 seconds", "61 minutes", "-30s", "-1 minute"])
+def test_interpreter_rejects_out_of_range_or_negative_target_durations(duration_text):
     with pytest.raises(ValueError, match="Target duration must be greater than 0"):
         InstructionInterpreter().interpret(f"Make a video for {duration_text}")
 

@@ -728,7 +728,10 @@ def test_motion_breaks_only_equal_visual_score_ties_within_same_role():
 
     assert [shot.scene_index for shot in plan.decisions] == [second.index, first.index]
     assert [shot.visual_score for shot in plan.decisions] == [0.8, 0.8]
-    assert "Activity only breaks equal visual-score ties." in plan.decisions[0].rationale
+    rationale = plan.decisions[0].rationale
+    assert "Activity only breaks equal visual-score ties." in rationale
+    assert "weak pacing signal only" in rationale
+    assert len(rationale) <= 240
 
 
 def test_visual_score_remains_primary_over_motion_tie_break_signal():

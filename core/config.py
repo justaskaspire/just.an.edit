@@ -27,6 +27,17 @@ class Settings(BaseSettings):
     # Optional; only used when a request explicitly opts into external visual analysis.
     openrouter_api_key: str | None = None
     openrouter_vision_model: str = "openrouter/free"
+    # Optional Groq credentials; adapter is not auto-enabled.
+    groq_api_key: str | None = None
+    groq_text_model: str = "openai/gpt-oss-20b"
+    groq_free_tier_confirmed: bool = False
+    groq_paid_billing_enabled: bool = False
+    # Optional Gemini credentials; Free-tier data-use consent is explicit.
+    gemini_api_key: str | None = None
+    gemini_text_model: str = "gemini-3.6-flash"
+    gemini_free_tier_confirmed: bool = False
+    gemini_paid_billing_enabled: bool = False
+    gemini_allow_google_data_use: bool = False
     # Optional Cloudflare Workers AI credentials; adapter is not auto-enabled.
     cloudflare_account_id: str | None = None
     cloudflare_api_token: str | None = None

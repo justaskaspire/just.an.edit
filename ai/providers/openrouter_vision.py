@@ -60,6 +60,8 @@ class OpenRouterVisionProvider(VisionAIProvider):
             "text": (
                 "Describe only what is visibly supported by these video frames. "
                 "Do not infer identity, hidden context, or events between frames. "
+                "Each image is preceded by its exact frame_id and timestamp. Return that "
+                "frame_id unchanged for every analysis; never invent or reuse an ID. "
                 "Mark uncertainty and return JSON matching this schema: "
                 + json.dumps(response_model.model_json_schema())
                 + "\nEditing instruction: " + instruction[:2000]
@@ -86,7 +88,7 @@ class OpenRouterVisionProvider(VisionAIProvider):
             image_url = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
             content.append({
                 "type": "text",
-                "text": f"Frame timestamp: {frame.timestamp_seconds:.3f} seconds",
+                "text": f"Frame ID: {frame.frame_id or 'UNASSIGNED'}; timestamp: {frame.timestamp_seconds:.3f} seconds",
             })
             content.append({"type": "image_url", "image_url": {"url": image_url}})
 
@@ -122,6 +124,14 @@ class OpenRouterVisionProvider(VisionAIProvider):
             if returned_frames is not None:
                 if not isinstance(returned_frames, list) or not returned_frames:
                     raise AIProviderError("Vision provider returned no frame analyses.")
+                # Stable IDs disambiguate identical timestamps from different videos.
+                submitted_by_id = {
+                    frame.frame_id: frame.timestamp_seconds
+                    for frame in frames if frame.frame_id
+                }
+                if len(submitted_by_id) != sum(bool(frame.frame_id) for frame in frames):
+                    raise AIProviderError("Submitted storyboard frame IDs must be unique.")
+                seen_ids: set[str] = set()
                 unmatched_timestamps = list(submitted_timestamps)
                 for item in returned_frames:
                     timestamp = getattr(item, "timestamp_seconds", None)
@@ -133,20 +143,34 @@ class OpenRouterVisionProvider(VisionAIProvider):
                         raise AIProviderError(
                             "Vision provider returned an invalid frame timestamp."
                         )
-                    match_index = next(
-                        (
-                            index for index, known in enumerate(unmatched_timestamps)
-                            if abs(timestamp - known) <= 0.05
-                        ),
-                        None,
-                    )
-                    if match_index is None:
-                        raise AIProviderError(
-                            "Vision provider returned an unrequested or duplicate frame timestamp."
+                    returned_id = getattr(item, "frame_id", None)
+                    if submitted_by_id:
+                        if not isinstance(returned_id, str) or returned_id not in submitted_by_id:
+                            raise AIProviderError(
+                                "Vision provider returned an unknown storyboard frame ID."
+                            )
+                        if returned_id in seen_ids:
+                            raise AIProviderError(
+                                "Vision provider returned a duplicate storyboard frame ID."
+                            )
+                        if abs(timestamp - submitted_by_id[returned_id]) > 0.05:
+                            raise AIProviderError(
+                                "Vision provider frame ID does not match its submitted timestamp."
+                            )
+                        seen_ids.add(returned_id)
+                    else:
+                        match_index = next(
+                            (
+                                index for index, known in enumerate(unmatched_timestamps)
+                                if abs(timestamp - known) <= 0.05
+                            ),
+                            None,
                         )
-                    # Consume one submitted frame so duplicate timestamps are allowed
-                    # only when separate input frames genuinely share that timestamp.
-                    unmatched_timestamps.pop(match_index)
+                        if match_index is None:
+                            raise AIProviderError(
+                                "Vision provider returned an unrequested or duplicate frame timestamp."
+                            )
+                        unmatched_timestamps.pop(match_index)
             return validated
         except httpx.TimeoutException as exc:
             raise AIProviderError("OpenRouter vision request timed out.") from exc

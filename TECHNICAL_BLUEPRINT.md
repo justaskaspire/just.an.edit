@@ -333,3 +333,8 @@ The fail-closed policy currently:
 - rejects unknown providers, empty model IDs, paid billing-enabled accounts, and excluded providers.
 
 This is a policy foundation, not an automatic router or proof that an individual account is eligible. No adapter is activated, no credentials are configured, and no media is transmitted by catalogue checks. Provider terms and exact model eligibility must be revalidated before adding each adapter.
+
+
+### Capability-aware provider router
+
+`ProviderRouter` accepts only explicitly configured targets. For each task it checks the requested capability against both the provider catalogue and the target, then applies the zero-cost model policy, account Free-tier confirmation, model allowlist, enablement, and billing checks. Provider preference order is supported. Fallback is permitted only for explicit `ProviderRouteUnavailable` / `FreeQuotaExceeded` exceptions; generic provider failures are not silently retried. This prevents invalid output or programming errors from being hidden by fallback. No adapters are registered or called by default, and there is no paid route.

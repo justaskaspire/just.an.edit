@@ -1,0 +1,116 @@
+"""Optional OpenRouter vision adapter restricted to zero-priced model routes."""
+from __future__ import annotations
+
+import base64
+import json
+from typing import TypeVar
+
+import httpx
+from pydantic import BaseModel, ValidationError
+
+from ai.keyframe_extractor import KeyframeThumbnail
+from ai.providers.base import AIProviderError
+from ai.providers.vision_base import VisionAIProvider
+
+VisionOutput = TypeVar("VisionOutput", bound=BaseModel)
+
+
+class OpenRouterVisionProvider(VisionAIProvider):
+    """OpenRouter adapter. No requests occur until this provider is explicitly called.
+
+    The default openrouter/free router selects from free models. Explicit model IDs
+    are accepted only when they end in :free, preventing accidental paid-model use.
+    """
+
+    name = "openrouter-vision"
+    endpoint = "https://openrouter.ai/api/v1/chat/completions"
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        model: str = "openrouter/free",
+        timeout_seconds: float = 25,
+    ) -> None:
+        if not api_key.strip():
+            raise ValueError("OpenRouter API key is required to enable this provider.")
+        normalized_model = model.strip()
+        if normalized_model != "openrouter/free" and not normalized_model.endswith(":free"):
+            raise ValueError("Only openrouter/free or a model ID ending in :free is allowed.")
+        if timeout_seconds <= 0 or timeout_seconds > 60:
+            raise ValueError("timeout_seconds must be between 0 and 60.")
+        self.api_key = api_key.strip()
+        self.model = normalized_model
+        self.timeout_seconds = timeout_seconds
+
+    async def analyze_frames(
+        self,
+        *,
+        instruction: str,
+        frames: list[KeyframeThumbnail],
+        response_model: type[VisionOutput],
+    ) -> VisionOutput:
+        if not frames:
+            raise AIProviderError("No storyboard frames were supplied.")
+        if len(frames) > 6:
+            raise AIProviderError("At most six storyboard frames may be analyzed per request.")
+        content: list[dict[str, object]] = [{
+            "type": "text",
+            "text": (
+                "Describe only what is visibly supported by these video frames. "
+                "Do not infer identity, hidden context, or events between frames. "
+                "Mark uncertainty and return JSON matching this schema: "
+                + json.dumps(response_model.model_json_schema())
+                + "\nEditing instruction: " + instruction[:2000]
+            ),
+        }]
+        for frame in frames:
+            if frame.mime_type != "image/jpeg":
+                raise AIProviderError("Only JPEG storyboard thumbnails are supported.")
+            try:
+                raw = base64.b64decode(frame.data_base64, validate=True)
+            except (ValueError, TypeError) as exc:
+                raise AIProviderError("A storyboard thumbnail is not valid base64.") from exc
+            if not raw or len(raw) > 120_000:
+                raise AIProviderError("A storyboard thumbnail exceeds the size limit.")
+            image_url = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+            content.append({
+                "type": "text",
+                "text": f"Frame timestamp: {frame.timestamp_seconds:.3f} seconds",
+            })
+            content.append({"type": "image_url", "image_url": {"url": image_url}})
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": "You are a careful video storyboard analyst. Output valid JSON only."},
+                {"role": "user", "content": content},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": 0.1,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                response = await client.post(
+                    self.endpoint,
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                )
+                response.raise_for_status()
+                body = response.json()
+            raw_content = body["choices"][0]["message"]["content"]
+            if not isinstance(raw_content, str):
+                raise AIProviderError("Vision provider returned an unsupported response format.")
+            parsed = json.loads(raw_content)
+            return response_model.model_validate(parsed)
+        except httpx.TimeoutException as exc:
+            raise AIProviderError("OpenRouter vision request timed out.") from exc
+        except httpx.HTTPStatusError as exc:
+            raise AIProviderError(f"OpenRouter vision request failed (HTTP {exc.response.status_code}).") from exc
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, ValidationError) as exc:
+            if isinstance(exc, AIProviderError):
+                raise
+            raise AIProviderError("OpenRouter returned an invalid visual-analysis response.") from exc

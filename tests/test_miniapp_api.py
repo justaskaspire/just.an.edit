@@ -584,12 +584,7 @@ def test_ai_plan_preview_includes_storyboard_without_saving_media(tmp_path, monk
     assert [scene["keyframe_seconds"] for scene in storyboard["scenes"]] == [1, 3, 5]
     assert len(storyboard["motion_activity"]) == 3
     assert storyboard["motion_activity"][0]["level"] == "moderate"
-    assert storyboard["keyframes"] == [{
-        "frame_id": f"{asset.id}:1.000",
-        "timestamp_seconds": 1.0,
-        "mime_type": "image/jpeg",
-        "data_base64": "anBlZw==",
-    }]
+    assert "keyframes" not in storyboard
     assert response.json()["saved"] is False
     assert response.json()["render_started"] is False
     assert timeline_after == timeline_before

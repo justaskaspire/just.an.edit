@@ -444,7 +444,12 @@ class CreativeDecisionPlanner:
             if motion is not None:
                 motion_level = motion.get("level") if isinstance(motion, dict) else getattr(motion, "level", None)
                 motion_samples = motion.get("sample_count") if isinstance(motion, dict) else getattr(motion, "sample_count", None)
-                if motion_level not in {"low", "moderate", "high"} or not isinstance(motion_samples, int) or motion_samples < 3:
+                if (
+                    motion_level not in {"low", "moderate", "high"}
+                    or not isinstance(motion_samples, int)
+                    or isinstance(motion_samples, bool)
+                    or not 3 <= motion_samples <= 1200
+                ):
                     motion_level = None
                     motion_samples = None
                     warnings.append(PlanningWarning(

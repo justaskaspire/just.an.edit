@@ -16,6 +16,23 @@ def make_storyboard(duration=12, boundaries=(3, 8)):
     )
 
 
+def test_non_collection_audio_evidence_is_ignored_safely():
+    storyboard = make_storyboard(duration=8, boundaries=(4,))
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a music-synced montage"),
+        audio_energy_markers=42,
+    )
+
+    assert plan.decisions
+    assert plan.audio_cut_suggestions == []
+    warning = next(
+        item for item in plan.warnings
+        if item.code == "invalid_audio_evidence_collection"
+    )
+    assert "all audio markers were ignored" in warning.message
+
+
 def test_fast_pace_trims_long_scenes_around_representative_keyframes():
     storyboard = make_storyboard()
     plan = CreativeDecisionPlanner().plan(

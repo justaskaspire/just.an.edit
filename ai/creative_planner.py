@@ -610,7 +610,20 @@ class CreativeDecisionPlanner:
         # Preview-only assumption: soundtrack begins at timeline zero.
         audio_cut_suggestions: list[AudioCutSuggestion] = []
         valid_markers = []
-        for marker in audio_energy_markers or []:
+        if audio_energy_markers is None:
+            audio_markers = []
+        elif isinstance(audio_energy_markers, (list, tuple)):
+            audio_markers = audio_energy_markers
+        else:
+            audio_markers = []
+            warnings.append(PlanningWarning(
+                code="invalid_audio_evidence_collection",
+                message=(
+                    "Local audio-energy evidence was not supplied as a list or tuple; "
+                    "all audio markers were ignored and no beat-alignment suggestions were made."
+                ),
+            ))
+        for marker in audio_markers:
             timestamp = marker.get("timestamp_seconds") if isinstance(marker, dict) else getattr(marker, "timestamp_seconds", None)
             strength = marker.get("strength") if isinstance(marker, dict) else getattr(marker, "strength", None)
             if (

@@ -590,7 +590,9 @@ class CreativeDecisionPlanner:
             strength = marker.get("strength") if isinstance(marker, dict) else getattr(marker, "strength", None)
             if (
                 isinstance(timestamp, (int, float))
+                and not isinstance(timestamp, bool)
                 and isinstance(strength, (int, float))
+                and not isinstance(strength, bool)
                 and math.isfinite(timestamp) and timestamp >= 0
                 and math.isfinite(strength) and strength >= 0
             ):

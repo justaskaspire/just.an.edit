@@ -193,3 +193,8 @@ The AI editing preview now proposes a conservative transition between each adjac
 ### Visual sequence evidence warnings
 
 The review-only shot planner now reports incomplete visual narrative evidence instead of silently implying a complete story arc. It warns when frame analysis covers only part of the detected scenes, when fewer than two distinct narrative roles are suggested, and when no opening or ending role is available. Missing roles are never fabricated; the planner retains its documented fallback ordering and displays the warnings in the existing preview. These warnings do not prove that the suggested roles are correct, and the proposal remains unsaved and unrendered.
+
+
+### Repetition review in shot proposals
+
+When optional visual analysis returns identical normalized frame-description wording for multiple scenes, the planner adds a repetition-review warning. This is only a wording match, not proof that the footage is identical. The planner keeps every shot and does not silently remove or reorder scenes based on this signal. The Mini App displays the warning in the existing preview warning list.

@@ -37,7 +37,7 @@ class CreativeDecisionPlan(BaseModel):
 
     pace: Pace
     target_duration_seconds: float | None = Field(default=None, gt=0, le=3600, allow_inf_nan=False)
-    estimated_duration_seconds: float = Field(gt=0, allow_inf_nan=False)
+    estimated_duration_seconds: float = Field(ge=0, allow_inf_nan=False)
     decisions: list[ShotDecision] = Field(max_length=24)
     warnings: list[PlanningWarning] = Field(default_factory=list)
     method_note: str = Field(min_length=1, max_length=500)

@@ -89,6 +89,10 @@ class CreativeDecisionPlanner:
         Pace.SLOW: 6.0,
     }
     MAX_DECISIONS = 24
+    # This is a conservative policy threshold for an uncalibrated model-reported
+    # confidence value, not a claim that the value is statistically calibrated.
+    MIN_VISUAL_CONFIDENCE_FOR_PLANNING = 0.5
+    MAX_VISUAL_SCORE_DISAGREEMENT = 0.5
 
     def plan(
         self,
@@ -101,28 +105,65 @@ class CreativeDecisionPlanner:
     ) -> CreativeDecisionPlan:
         pace_target = self.PACE_TARGET_SECONDS[intent.pace]
         visual_by_frame_id = {}
+        low_confidence_frame_count = 0
         if visual_analysis is not None:
-            visual_by_frame_id = {
-                frame.frame_id: frame
-                for frame in visual_analysis.frames
-                if frame.frame_id
-            }
+            eligible_frames = {}
+            for frame in visual_analysis.frames:
+                if not frame.frame_id:
+                    continue
+                if frame.confidence < self.MIN_VISUAL_CONFIDENCE_FOR_PLANNING:
+                    low_confidence_frame_count += 1
+                    continue
+                eligible_frames[frame.frame_id] = frame
+            visual_by_frame_id = eligible_frames
 
         scene_items = []
+        conflicting_score_count = 0
         original_order = 0
         for storyboard in storyboards:
             for scene in storyboard.scenes:
                 frame_id = f"{storyboard.asset_id}:{scene.keyframe_seconds:.3f}"
                 frame = visual_by_frame_id.get(frame_id)
                 scores = []
+                score_conflict = False
                 if frame is not None:
-                    if frame.story_relevance_score is not None:
-                        scores.append(frame.story_relevance_score)
-                    if frame.visual_interest_score is not None:
-                        scores.append(frame.visual_interest_score)
+                    story_score = frame.story_relevance_score
+                    interest_score = frame.visual_interest_score
+                    if story_score is not None and interest_score is not None:
+                        score_conflict = (
+                            abs(story_score - interest_score)
+                            >= self.MAX_VISUAL_SCORE_DISAGREEMENT
+                        )
+                    if not score_conflict:
+                        if story_score is not None:
+                            scores.append(story_score)
+                        if interest_score is not None:
+                            scores.append(interest_score)
+                if score_conflict:
+                    conflicting_score_count += 1
                 score = round(sum(scores) / len(scores), 2) if scores else None
-                scene_items.append((score, original_order, storyboard, scene, frame))
+                scene_items.append((score, original_order, storyboard, scene, frame, score_conflict))
                 original_order += 1
+
+        if low_confidence_frame_count:
+            warnings.append(PlanningWarning(
+                code="low_confidence_visual_evidence",
+                message=(
+                    f"{low_confidence_frame_count} visual frame(s) reported confidence below "
+                    f"{self.MIN_VISUAL_CONFIDENCE_FOR_PLANNING:.2f}; those frames were excluded "
+                    "from role ranking, visual scoring, diversity, and continuity suggestions."
+                ),
+            ))
+        if conflicting_score_count:
+            warnings.append(PlanningWarning(
+                code="conflicting_visual_scores",
+                message=(
+                    f"{conflicting_score_count} frame(s) had story-relevance and visual-interest "
+                    f"scores differing by at least {self.MAX_VISUAL_SCORE_DISAGREEMENT:.2f}; "
+                    "their combined visual score was withheld, while other observations remain "
+                    "subjective model suggestions."
+                ),
+            ))
 
         motion_by_scene = motion_activity_by_scene or {}
 

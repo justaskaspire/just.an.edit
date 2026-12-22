@@ -469,3 +469,43 @@ def test_owner_can_create_update_and_delete_timed_captions(tmp_path):
             headers=headers,
         )
         assert invalid.status_code == 422
+
+
+def test_owner_can_preview_ai_plan_without_saving_or_rendering(tmp_path):
+    headers = {"Authorization": f"tma {signed_init_data()}"}
+    with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
+        project = client.post(
+            "/api/miniapp/projects", json={"title": "AI preview"}, headers=headers
+        ).json()
+        runtime = client.app.state.runtime
+        runtime.database.save_media_asset(MediaAsset(
+            project_id=__import__("uuid").UUID(project["id"]),
+            kind=MediaKind.VIDEO,
+            original_filename="clip.mp4",
+            storage_key="projects/test/clip.mp4",
+            size_bytes=100,
+            duration_seconds=6,
+        ))
+        response = client.post(
+            f"/api/miniapp/projects/{project['id']}/ai/plan",
+            json={"instruction": "Make a fast cinematic 5 seconds video"},
+            headers=headers,
+        )
+        saved_timeline = runtime.database.get_timeline(__import__("uuid").UUID(project["id"]))
+        jobs = runtime.database.list_render_jobs(__import__("uuid").UUID(project["id"]))
+    assert response.status_code == 200
+    assert response.json()["saved"] is False
+    assert response.json()["render_started"] is False
+    assert response.json()["plan"]["timeline"]["duration_seconds"] == 5
+    assert saved_timeline is None
+    assert jobs == []
+
+
+def test_ai_plan_preview_requires_owner_authentication(tmp_path):
+    with make_client(tmp_path) as client:
+        response = client.post(
+            f"/api/miniapp/projects/{__import__('uuid').uuid4()}/ai/plan",
+            json={"instruction": "Make a video"},
+        )
+    assert response.status_code == 401

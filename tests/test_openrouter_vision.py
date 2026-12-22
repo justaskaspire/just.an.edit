@@ -269,3 +269,62 @@ def test_provider_matches_frames_by_id_when_video_timestamps_collide(monkeypatch
         response_model=StoryboardVisualAnalysis,
     ))
     assert [item.frame_id for item in result.frames] == ["video-b:1.500", "video-a:1.500"]
+
+
+def test_provider_rejects_mixed_frame_id_mode_before_transmitting_images(monkeypatch):
+    provider = OpenRouterVisionProvider("secret")
+    frames = [
+        KeyframeThumbnail(1.0, "image/jpeg", base64.b64encode(b"\xff\xd8a\xff\xd9").decode(), "video-a:1.000"),
+        KeyframeThumbnail(2.0, "image/jpeg", base64.b64encode(b"\xff\xd8b\xff\xd9").decode(), ""),
+    ]
+
+    class NoNetworkClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            pytest.fail("Mixed frame-ID input must be rejected before network transmission.")
+
+    monkeypatch.setattr(httpx, "AsyncClient", NoNetworkClient)
+    with pytest.raises(AIProviderError, match="every frame or none"):
+        asyncio.run(provider.analyze_frames(
+            instruction="Describe these frames",
+            frames=frames,
+            response_model=VisionResult,
+        ))
+
+
+def test_provider_rejects_duplicate_submitted_frame_ids_before_transmitting_images(monkeypatch):
+    provider = OpenRouterVisionProvider("secret")
+    image_data = base64.b64encode(b"\xff\xd8jpeg\xff\xd9").decode()
+    frames = [
+        KeyframeThumbnail(1.0, "image/jpeg", image_data, "duplicate-id"),
+        KeyframeThumbnail(2.0, "image/jpeg", image_data, "duplicate-id"),
+    ]
+
+    class NoNetworkClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            pytest.fail("Duplicate submitted IDs must be rejected before network transmission.")
+
+    monkeypatch.setattr(httpx, "AsyncClient", NoNetworkClient)
+    with pytest.raises(AIProviderError, match="must be unique"):
+        asyncio.run(provider.analyze_frames(
+            instruction="Describe these frames",
+            frames=frames,
+            response_model=VisionResult,
+        ))

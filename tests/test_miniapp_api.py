@@ -3,6 +3,7 @@ import hmac
 import json
 import time
 from urllib.parse import urlencode
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
@@ -140,7 +141,7 @@ def test_owner_can_add_move_trim_and_remove_timeline_clip(tmp_path):
         ).json()
         project_id = project["id"]
         asset = MediaAsset(
-            project_id=project["id"],
+            project_id=UUID(project_id),
             kind=MediaKind.VIDEO,
             original_filename="sample.mp4",
             storage_key="test/sample.mp4",
@@ -213,7 +214,7 @@ def test_owner_can_create_dissolve_transition_and_reject_unsupported_kind(tmp_pa
         ).json()
         project_id = project["id"]
         asset = MediaAsset(
-            project_id=project_id,
+            project_id=UUID(project_id),
             kind=MediaKind.VIDEO,
             original_filename="sample.mp4",
             storage_key="test/sample.mp4",
@@ -301,7 +302,7 @@ def test_transition_api_rejects_clips_without_enough_overlap(tmp_path):
         ).json()
         project_id = project["id"]
         asset = MediaAsset(
-            project_id=project_id,
+            project_id=UUID(project_id),
             kind=MediaKind.VIDEO,
             original_filename="sample.mp4",
             storage_key="test/sample.mp4",
@@ -352,7 +353,7 @@ def test_owner_can_update_clip_audio_settings(tmp_path):
         ).json()
         project_id = project["id"]
         asset = MediaAsset(
-            project_id=project_id,
+            project_id=UUID(project_id),
             kind=MediaKind.VIDEO,
             original_filename="with-audio.mp4",
             storage_key="test/with-audio.mp4",
@@ -409,7 +410,7 @@ def test_owner_can_create_update_and_delete_timed_captions(tmp_path):
         ).json()
         project_id = project["id"]
         asset = MediaAsset(
-            project_id=project_id,
+            project_id=UUID(project_id),
             kind=MediaKind.VIDEO,
             original_filename="sample.mp4",
             storage_key="test/sample.mp4",
@@ -480,7 +481,7 @@ def test_owner_can_preview_ai_plan_without_saving_or_rendering(tmp_path):
         ).json()
         runtime = client.app.state.runtime
         runtime.database.save_media_asset(MediaAsset(
-            project_id=__import__("uuid").UUID(project["id"]),
+            project_id=UUID(project["id"]),
             kind=MediaKind.VIDEO,
             original_filename="clip.mp4",
             storage_key="projects/test/clip.mp4",
@@ -492,8 +493,8 @@ def test_owner_can_preview_ai_plan_without_saving_or_rendering(tmp_path):
             json={"instruction": "Make a fast cinematic 5 seconds video"},
             headers=headers,
         )
-        saved_timeline = runtime.database.get_timeline(__import__("uuid").UUID(project["id"]))
-        jobs = runtime.database.list_render_jobs(__import__("uuid").UUID(project["id"]))
+        saved_timeline = runtime.database.get_timeline(UUID(project["id"]))
+        jobs = runtime.database.list_render_jobs(UUID(project["id"]))
     assert response.status_code == 200
     assert response.json()["saved"] is False
     assert response.json()["render_started"] is False
@@ -504,8 +505,9 @@ def test_owner_can_preview_ai_plan_without_saving_or_rendering(tmp_path):
 
 def test_ai_plan_preview_requires_owner_authentication(tmp_path):
     with make_client(tmp_path) as client:
+        client.app.state.runtime.settings.bot_token = BOT_TOKEN
         response = client.post(
-            f"/api/miniapp/projects/{__import__('uuid').uuid4()}/ai/plan",
+            f"/api/miniapp/projects/{uuid4()}/ai/plan",
             json={"instruction": "Make a video"},
         )
     assert response.status_code == 401

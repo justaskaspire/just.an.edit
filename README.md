@@ -61,7 +61,7 @@ This is the intended architecture, not a claim that these components have alread
 | 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified on Fadehost; user confirmed single-clip and two-clip renders; CI passed |
 | 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, and rendering. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, Telegram timeline commands; GitHub Actions passed |
 | 6 | Audio & Captions | Original audio, music/sound-effect tracks, mixing, timed captions, and synchronization. | ✅ Complete — source audio controls, dedicated audio tracks, volume/mute/fades, timeline-aligned mixing, styled ASS captions, FFmpeg integration coverage; CI run `51165709045` passed 107 Python tests. Fadehost ASS/libass and live Phase 6 render compatibility remain unverified. |
-| 7 | AI Editing Brain | Instruction interpretation, bounded media analysis, creative planning, reviewable proposals, and applying generated edits to the renderable timeline. | 🟡 Integration hardening — `/ai` saves an editable timeline revision; `/render` uses it for video and image-only timelines after the image-only routing fix. Hosted end-to-end verification and deeper visual analysis remain pending. |
+| 7 | AI Editing Brain | Instruction interpretation, scene analysis, visual sampling, shot selection, executable timeline generation, render and delivery. | 🟡 Director integration in progress on `feature/director-brain-execution`; latest branch CI run `51297643286` passed 333 tests. Live Fadehost verification remains pending. |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Effects, color grading, keyframes, and richer creative tools. | ⚪ Not started |
 | 10 | Optimization & Release | Render reuse, resource monitoring, quality checks, recovery, security, testing, and release readiness. | ⚪ Not started |
@@ -103,13 +103,21 @@ GitHub Actions on `feature/audio-captions` passed **107 Python tests**, includin
 
 The scoped Phase 6 implementation is complete on `feature/audio-captions`. CI run `51165709045` passed 107 Python tests. The automated suite exercises real FFmpeg audio mixing and timed caption rendering, and verifies caption background-box styling and ASS escaping. This closes the implementation milestone; it does not certify Fadehost's FFmpeg/libass build or a live hosted render.
 
-### Phase 7 integration status
+### Phase 7 — Director Brain execution (active development)
 
-The `/ai` command saves a validated timeline revision. `/render` routes timelines containing visible video or image clips to the timeline renderer; projects without visible visual timeline clips retain the legacy upload-order fallback. This routing fix is under CI verification on `fix/ai-render-image-only-and-status` and has not been deployed to Fadehost.
+The new `feature/director-brain-execution` branch connects the AI editing path to a real shot-selection pipeline and automatic Telegram render delivery:
 
-The `/ai <instruction>` handler now calls the explicitly approved zero-cost text-provider router when a provider is configured, and falls back to the deterministic local interpreter when no eligible provider is available or the provider fails. It passes only coarse technical metadata (media kind, duration, dimensions, and audio presence); it does not upload media bytes or filenames to the text model. The resulting plan is validated against the active project's media, saved as a timeline revision, and therefore becomes the timeline consumed by `/render`.
+- `/ai <instruction>` interprets the brief, detects local FFmpeg scene boundaries, builds timestamped storyboards, asks the creative planner to select and pace shots, validates and saves the executable timeline, renders it, and sends the result in Telegram.
+- `/ai --visual <instruction>` is the explicit per-request consent path for external visual analysis. It sends at most six small (320-pixel-wide, 120 KB each) storyboard JPEGs to the configured OpenRouter vision route, only when the selected route passes the repository's zero-cost gate and paid billing is disabled.
+- Without `--visual`, video frames remain on the host. Local scene detection is technical change detection, **not** semantic understanding of people, objects, activities, or story meaning. A separate bounded local sampler compares 64×36 grayscale frames at 1 FPS and uses coarse pixel-change levels only as a weak pacing hint; it does not recognize actions or camera motion.
+- When a supplied audio file exists and music was not explicitly excluded, the Director places the first audio asset as a background bed at 30% volume with fades. It does not yet classify whether that file is music, speech, or effects.
+- Slow-pace dissolve suggestions become real overlapping timeline transitions. Other shot changes use cuts.
+- After rendering, an additional FFprobe-based check inspects the actual output dimensions, frame rate, codec, duration against the planned timeline, and presence of planned audio. It reports mismatches but does not alter the render.
+- If render fails, the saved timeline remains available for `/render`. Original source files are not overwritten.
 
-This closes the previous preview-only gap, but it is not yet full visual AI editing: the current planner does not semantically understand video frames, and some creative preferences (such as style-specific effects and captions/transcription) remain intent metadata or warnings rather than rendered operations. Automated CI and a live Fadehost `/ai` → `/render` check are still required before Phase 7 can be called complete.
+**Still not implemented:** free-music sourcing, speech transcription/caption generation, style-specific effects/color grading, semantic action/camera-motion understanding, rendered-output creative inspection, bounded automatic correction/rerender, and persistent creative memory. The new output check is technical (FFprobe metadata and timeline/audio conformance), not a judgment of story, pacing, visual quality, or whether the edit matches the brief. The current visual cloud analysis is limited to six sampled frames and requires the explicit `--visual` flag.
+
+This branch depends on the Mini App removal branch `remove/miniapp-telegram-only` (PR #9) and is not merged or deployed. CI and live Fadehost verification must pass before this milestone can be called complete.
 
 ### Phase 6 scope
 

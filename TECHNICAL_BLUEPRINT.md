@@ -3,9 +3,9 @@
 > **Authoritative product direction:** [AUTONOMOUS_EDITOR_MASTER_VISION.md](AUTONOMOUS_EDITOR_MASTER_VISION.md) supersedes earlier product choices in this document wherever they conflict. In particular: one active project at a time; wait for an explicit editing instruction after uploads; fully autonomous director-led editing; actual visual, audio, and cross-clip story understanding; strictly free cloud AI; persistent project versions; advanced user-controlled creative memory; and bounded quality-improvement loops. This is a target specification, not a claim of current implementation.
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–6 have implementation milestones on `feature/audio-captions`; Phase 7 AI brain and `/ai` → saved timeline integration are on `main`; image-only timeline render routing hardening is in progress on `fix/ai-render-image-only-and-status`; Phases 8–10 remain  
+**Implementation status:** Phases 1–6 have implementation milestones on `feature/audio-captions`; Mini App removal is proposed in PR #9; Director orchestration and automatic `/ai` rendering are in progress on `feature/director-brain-execution`; Phases 8–10 remain  
 **Repository:** `justaskaspire/just.an.edit`  
-**Current integration branch:** `fix/ai-render-image-only-and-status` (image-only timeline routing fix; not merged or deployed)
+**Current integration branch:** `feature/director-brain-execution` (Director orchestration and automatic render/delivery; depends on PR #9; not merged or deployed)
 
 This document records the decisions made for the first version of just.an.edit. It describes the intended product, not features that already exist.
 
@@ -46,7 +46,7 @@ The editor must follow the user's creative direction. AI should make routine dec
 5. **Creative analysis.** Analyze relevant visual and audio content more deeply for the requested edit.
 6. **Plan.** Generate an editable timeline from the instruction and available analysis. The current integration branch connects `/ai` to the provider-backed planner with a deterministic local fallback, then validates and saves the generated timeline as a project revision.
 7. **Inspect and revise.** The user can inspect the saved timeline with `/timeline` and revise it. A fully interactive approval/revision flow is still part of the later Creative Controls phase.
-8. **Render.** `/render` consumes the persisted timeline. A dedicated draft-preview and approval workflow is still planned; saving an AI-generated timeline is not the same as semantic visual understanding or final user approval.
+8. **Render and deliver.** The Director branch automatically renders the persisted timeline and attempts Telegram delivery after `/ai`; `/render` remains available for retries. A dedicated draft-preview and approval workflow is still planned.
 9. **Revise.** Apply changes to the timeline and preserve revision history.
 10. **Final render and checks.** Render the approved edit, validate the output, and send it in Telegram when platform limits allow.
 
@@ -264,7 +264,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–6 have implementation milestones complete on `feature/audio-captions`. Phase 7 is complete on the separate `feature/ai-editing-brain` branch; neither feature branch has been merged. Phase 6 CI run `51165709045` passed 107 Python tests, including FFmpeg audio-mix/caption-render integration and caption-style/ASS-escaping regression tests. Fadehost's ASS/libass capability and the live Phase 6 render path remain unverified. The former browser editor has been removed; timeline access is through Telegram commands and internal backend operations.
+**Progress:** Phases 1–6 have implementation milestones on `feature/audio-captions`. Mini App removal is proposed in PR #9. Director orchestration and automatic `/ai` render/delivery are in progress on `feature/director-brain-execution`; neither change set is merged or deployed. Phase 6 CI run `51165709045` passed 107 Python tests. Fadehost's ASS/libass capability and the live Phase 6 render path remain unverified. Telegram is the only intended user interface.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.
@@ -272,33 +272,36 @@ just.an.edit/
 4. **Editing Engine:** core FFmpeg operations and a reliable first end-to-end render.
 5. **Timeline System:** multitrack data model, editing operations, transitions, and dependency tracking.
 6. **Audio & Captions:** music, source audio, mixing, captions, subtitles, and synchronization.
-7. **AI Editing Brain:** staged media analysis, instruction interpretation, creative planning, timeline generation, and validated application of generated edits to the renderable project timeline. Core AI modules exist on `feature/ai-editing-brain`; production `/ai` → saved timeline → `/render` integration is being fixed on `main`.
+7. **AI Editing Brain:** staged local scene analysis, optional consent-gated frame understanding, instruction interpretation, creative shot selection, executable timeline generation, and automatic render/delivery. The integration is in progress on `feature/director-brain-execution`.
 8. **Creative Controls:** conversational and professional editing controls, storyboard approval, draft previews, and revisions.
 9. **Advanced Editing:** effects, color grading, keyframes, and richer creative tools.
 10. **Optimization & Release:** render reuse, resource monitoring, quality checks, cleanup, recovery, security, tests, and deployment readiness.
 
-### Phase 7 integration checkpoint — 2026-12-23
+### Phase 7 Director integration checkpoint — 2026-12-23
 
-**Merged integration:** PR #6 is merged to `main` (merge commit `f1056ccd`). GitHub Actions main workflow run `51272733310` completed successfully.  
-**Current hardening branch:** `fix/ai-render-image-only-and-status` — image-only timeline routing fix; not merged or deployed.
+**Dependency:** Mini App removal PR #9, branch `remove/miniapp-telegram-only`.  
+**Director branch:** `feature/director-brain-execution`; not merged or deployed.
 
-The previous production gap was that `/ai` created a preview-only plan and did not persist it as the project's active timeline. The merged integration changes this behavior:
+The Director branch adds:
 
-- `/ai` invokes the structured AI editing brain through the configured provider path; it falls back to the deterministic local instruction interpreter when an eligible provider is unavailable or fails.
-- Only coarse technical metadata (media kind, duration, dimensions, and audio presence) is supplied to the text-planning path. Media bytes and filenames are not included in that metadata payload.
-- The generated timeline is validated against the active project's media and track kinds, then saved as a timeline revision.
-- `/render` can consume that persisted timeline through the existing timeline-render route when the timeline contains visible video or image clips.
-- Regression tests were added for saving the generated timeline and rejecting a timeline associated with another project.
+- Local FFmpeg scene-boundary detection for video assets, bounded still-image storyboard entries, and local 1 FPS 64×36 grayscale pixel-change sampling. Pixel-change levels are a weak, uncalibrated pacing hint only; they do not identify actions, subjects, or camera movement.
+- Fair selection of up to six storyboard frames across source assets.
+- Explicit `/ai --visual` consent before any frame is sent to OpenRouter. The vision route must pass the zero-cost model gate and paid billing must be disabled.
+- Integration of `StoryboardVisualAnalysis` with `CreativeDecisionPlanner`, with frame-ID/timestamp validation retained by the planner.
+- Conversion of selected shot ranges into real video/image timeline clips and supported dissolve transitions.
+- Automatic rendering and Telegram delivery after the generated timeline is validated and saved.
+- A supplied audio file is used as a low-volume background bed by default unless music is explicitly excluded; the bot warns that audio content is not semantically classified.
 
-**Known limitations — do not describe Phase 7 as fully complete yet:**
+**Known limitations:**
 
-- This is not semantic visual understanding of the footage. The planner uses the instruction and technical metadata; it does not yet reliably identify scene meaning, objects, people, or story moments from frames.
-- A generated timeline is applied automatically by `/ai`; a separate user approval/draft-preview workflow remains a product requirement for a later phase.
-- Intent such as captions, visual style, and music must not be described as rendered unless the timeline and renderer actually implement those operations.
-- The merged integration's main CI workflow run `51272733310` completed successfully. The new image-only routing regression test is awaiting CI on the current hardening branch.
-- The complete `/ai` → `/timeline` → `/render` flow has not yet been verified on Fadehost.
+- Default `/ai` does not upload frames. Local scene boundaries are not semantic visual understanding. Local pixel-change sampling can slightly adjust shot duration when enough samples exist, but it is not action recognition or camera-motion analysis.
+- `/ai --visual` sends at most six small JPEG frames, not every frame or full video. The vision provider may be unavailable or rate-limited even on a free route.
+- The first supplied audio file is selected without reliably distinguishing music from speech or effects.
+- Captions/transcription, free music sourcing, style-specific effects, semantic action/camera-motion understanding, creative evaluation of the rendered result, bounded correction/rerender, and persistent creative memory remain incomplete.
+- An additional post-render FFprobe check now reports output dimensions, frame rate, codec, duration drift against the planned timeline, and missing planned audio. This is a technical integrity/conformance check only; it does not assess story, pacing, image quality, or brief satisfaction, and it does not automatically rerender.
+- GitHub Actions run `51297643286` passed 333 tests on the Director branch. Live Fadehost end-to-end rendering/delivery remains unverified.
 
-**Exit criteria:** CI passes; the integration is reviewed; a test project with multiple supported media assets produces a persisted timeline; `/render` demonstrably renders that exact timeline; provider failure correctly falls back without enabling paid services; and Fadehost verification succeeds. Do not merge or deploy until explicitly authorized.
+**Exit criteria:** CI passes; tests cover shot-to-timeline conversion, transition overlap, image/video track behavior, audio defaults, and post-render technical inspection; then verify `/ai` → saved revision → render → technical check → Telegram delivery on Fadehost before claiming Phase 7 complete. Creative output evaluation and bounded correction remain later work. Do not merge or deploy until explicitly authorized.
 
 ### Phase 6 acceptance result
 

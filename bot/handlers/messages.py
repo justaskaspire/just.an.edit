@@ -12,10 +12,8 @@ from aiogram.types import (
 )
 
 from bot.security import is_owner
-from ai.editor_brain import AIEditingBrain
-from ai.instruction_interpreter import InstructionInterpreter
-from ai.timeline_generator import TimelineGenerator
-from ai.providers.base import AIProviderError
+from ai.director import DirectorBrain
+from ai.render_quality import RenderQualityInspector
 from core.models import MediaKind, ProjectStatus, TrackKind, TransitionKind
 from core.runtime import Runtime
 
@@ -72,7 +70,8 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/timeline — inspect the active timeline\n"
             "/timeline add|move|trim|split|remove ... — edit clips\n"
             "/timeline transition <from_id> <to_id> <kind> <seconds> — add transition\n"
-            "/ai <instruction> — generate and save an editable AI timeline\n"
+            "/ai <instruction> — direct, render, and deliver an AI edit\n"
+            "/ai --visual <instruction> — allow up to six small frames to be sent to free vision AI\n"
             "/render — render all videos in the active project\n"
             "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"
@@ -453,66 +452,108 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         if project is None:
             await message.answer("Create or select a project first.")
             return
-        instruction = (command.args or "").strip()
-        if not instruction:
-            await message.answer("Tell me what edit you want. Example: /ai Make a fast cinematic travel video with music.")
+        raw_args = (command.args or "").strip()
+        share_frames = False
+        if raw_args == "--visual":
+            await message.answer("Add your editing instruction after --visual. Example: /ai --visual Make a cinematic travel edit.")
             return
+        if raw_args.startswith("--visual "):
+            share_frames = True
+            instruction = raw_args[len("--visual "):].strip()
+        else:
+            instruction = raw_args
+        if not instruction:
+            await message.answer("Tell me what edit you want. Example: /ai Make an emotional cinematic edit.")
+            return
+
         assets = runtime.database.list_media_assets(project.id)
         existing = runtime.timeline_editor.get_timeline(project.id)
-        provider_name = "local deterministic fallback"
+        await message.answer(
+            "Director: inspecting your uploaded media and building the edit…"
+            + ("\nYou explicitly allowed up to six small storyboard frames to be sent to the configured free vision provider." if share_frames else "\nMedia frames will stay on the host; only local scene analysis will be used.")
+        )
         try:
-            # Only coarse technical metadata is sent to an explicitly enabled
-            # zero-cost text provider. Filenames and media bytes stay private.
-            metadata = [
-                {
-                    "index": index,
-                    "kind": asset.kind.value,
-                    "duration_seconds": asset.duration_seconds,
-                    "width": asset.width,
-                    "height": asset.height,
-                    "has_audio": asset.has_audio,
-                }
-                for index, asset in enumerate(assets, start=1)
-            ]
-            try:
-                intent, provider_name = await AIEditingBrain().interpret(
-                    settings=runtime.settings,
-                    instruction=instruction,
-                    media_metadata=metadata,
-                )
-            except AIProviderError:
-                # No approved free provider, or a provider failure: keep the
-                # workflow usable without silently enabling paid services.
-                intent = InstructionInterpreter().interpret(instruction)
-            plan = TimelineGenerator().generate(
-                project.id, assets, intent, frame_rate=existing.frame_rate
+            result = await DirectorBrain().direct(
+                settings=runtime.settings,
+                storage=runtime.media_storage,
+                project_id=project.id,
+                assets=assets,
+                instruction=instruction,
+                frame_rate=existing.frame_rate,
+                share_frames_externally=share_frames,
             )
-            # This is the missing production connection: save the generated
-            # editable timeline as the project's active timeline. /render
-            # already routes persisted video clips through TimelineRenderService.
+            plan = result.plan
             runtime.timeline_editor.replace_timeline(
-                project.id, plan.timeline, note="Applied AI-generated edit"
+                project.id,
+                plan.timeline,
+                note="Applied AI Director edit",
             )
         except (TypeError, ValueError) as exc:
-            await message.answer(f"I couldn't prepare or apply that edit: {exc}")
+            await message.answer(f"Director could not prepare the edit: {exc}")
             return
+        except Exception as exc:
+            await message.answer(f"Director stopped safely: {type(exc).__name__}. Your previous timeline was not intentionally replaced.")
+            return
+
         lines = [
-            "AI edit applied to the project timeline",
+            "AI Director finished planning",
             plan.summary,
-            f"Planning: {provider_name}",
-            f"Style: {intent.style or 'not specified'}",
-            f"Pacing: {intent.pace.value}",
-            f"Music: {'added' if intent.include_music is True else 'excluded' if intent.include_music is False else 'not specified'}",
-            f"Captions: {'requested' if intent.include_captions is True else 'not requested' if intent.include_captions is False else 'not specified'}",
+            f"Text planning: {result.text_provider}",
+            f"Cloud vision: {result.visual_provider or 'not used; local scene detection only'}",
+            f"Frames analyzed: {result.visual_frame_count}",
+            f"Style intent: {plan.intent.style or 'not specified'}",
+            f"Pacing: {plan.intent.pace.value}",
+            f"Supplied audio bed: {'included' if any(track.kind == TrackKind.AUDIO and track.clips for track in plan.timeline.tracks) else 'not included'}",
         ]
+        if result.visual_summary:
+            lines.extend(["", "Visual summary:", result.visual_summary])
         if plan.assumptions:
-            lines.extend(["", "Assumptions:", *[f"• {item}" for item in plan.assumptions]])
+            lines.extend(["", "Director decisions:", *[f"• {item}" for item in plan.assumptions]])
         if plan.warnings:
-            lines.extend(["", "Needs attention:", *[f"• {item.message}" for item in plan.warnings]])
-        if intent.unresolved_questions:
-            lines.extend(["", "Questions:", *[f"• {item}" for item in intent.unresolved_questions]])
-        lines.extend(["", "The editable timeline was saved. Run /timeline to inspect it, then /render to export it.", "Note: the current planner uses your instruction and technical metadata; it does not yet understand the visual content of frames."])
+            lines.extend(["", "Limitations / warnings:", *[f"• {item.message}" for item in plan.warnings]])
         await message.answer("\n".join(lines))
+        await message.answer("Rendering the Director's timeline now…")
+        try:
+            job, output = await asyncio.to_thread(
+                runtime.render_service.render_project, project, assets
+            )
+        except Exception as exc:
+            await message.answer(
+                f"The AI edit was saved as a timeline revision, but rendering failed: {type(exc).__name__}: {exc}\nYou can retry with /render."
+            )
+            return
+        size_mb = output.stat().st_size / (1024 * 1024)
+        expected_audio = any(
+            track.kind == TrackKind.AUDIO and track.clips
+            for track in plan.timeline.tracks
+        )
+        try:
+            quality = await asyncio.to_thread(
+                RenderQualityInspector(runtime.render_service.ffmpeg).inspect,
+                output,
+                expected_duration_seconds=plan.timeline.duration_seconds,
+                expected_audio=expected_audio,
+            )
+            quality_lines = ["Rendered-file technical check: " + quality.summary]
+            quality_lines.extend(f"• {warning}" for warning in quality.warnings)
+            await message.answer("\n".join(quality_lines))
+        except Exception as exc:
+            await message.answer(
+                "The render completed, but its additional technical quality check "
+                f"was unavailable ({type(exc).__name__}). The renderer's own FFprobe "
+                "validation already succeeded."
+            )
+        try:
+            await message.answer_video(
+                FSInputFile(output),
+                caption=f"AI Director edit complete — {project.title}\nDuration: {plan.timeline.duration_seconds:.1f}s | Size: {size_mb:.1f} MiB",
+                supports_streaming=True,
+            )
+        except Exception as exc:
+            await message.answer(
+                "The AI edit rendered successfully and is saved on the host, but Telegram could not deliver it "
+                f"({type(exc).__name__}). Output size: {size_mb:.1f} MiB."
+            )
 
     @router.message(Command("status"))
     async def status(message: Message) -> None:

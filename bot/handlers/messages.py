@@ -13,6 +13,7 @@ from aiogram.types import (
 
 from bot.security import is_owner
 from ai.director import DirectorBrain
+from ai.render_quality import RenderQualityInspector
 from core.models import MediaKind, ProjectStatus, TrackKind, TransitionKind
 from core.runtime import Runtime
 
@@ -522,6 +523,26 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             )
             return
         size_mb = output.stat().st_size / (1024 * 1024)
+        expected_audio = any(
+            track.kind == TrackKind.AUDIO and track.clips
+            for track in plan.timeline.tracks
+        )
+        try:
+            quality = await asyncio.to_thread(
+                RenderQualityInspector(runtime.render_service.ffmpeg).inspect,
+                output,
+                expected_duration_seconds=plan.timeline.duration_seconds,
+                expected_audio=expected_audio,
+            )
+            quality_lines = ["Rendered-file technical check: " + quality.summary]
+            quality_lines.extend(f"• {warning}" for warning in quality.warnings)
+            await message.answer("\n".join(quality_lines))
+        except Exception as exc:
+            await message.answer(
+                "The render completed, but its additional technical quality check "
+                f"was unavailable ({type(exc).__name__}). The renderer's own FFprobe "
+                "validation already succeeded."
+            )
         try:
             await message.answer_video(
                 FSInputFile(output),

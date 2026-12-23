@@ -1,5 +1,7 @@
 # just.an.edit — Technical Blueprint
 
+> **Authoritative product direction:** [AUTONOMOUS_EDITOR_MASTER_VISION.md](AUTONOMOUS_EDITOR_MASTER_VISION.md) supersedes earlier product choices in this document wherever they conflict. In particular: one active project at a time; wait for an explicit editing instruction after uploads; fully autonomous director-led editing; actual visual, audio, and cross-clip story understanding; strictly free cloud AI; persistent project versions; advanced user-controlled creative memory; and bounded quality-improvement loops. This is a target specification, not a claim of current implementation.
+
 **Document status:** Product and architecture direction  
 **Implementation status:** Phases 1–6 have implementation milestones on `feature/audio-captions`; Phase 7 AI brain and `/ai` → saved timeline integration are on `main`; image-only timeline render routing hardening is in progress on `fix/ai-render-image-only-and-status`; Phases 8–10 remain  
 **Repository:** `justaskaspire/just.an.edit`  

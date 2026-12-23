@@ -56,7 +56,7 @@ This is the intended architecture, not a claim that these components have alread
 | 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified on Fadehost; user confirmed single-clip and two-clip renders; CI passed |
 | 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed Mini App loads on Fadehost |
 | 6 | Audio & Captions | Original audio, music/sound-effect tracks, mixing, timed captions, and synchronization. | ✅ Complete — source audio controls, dedicated audio tracks, volume/mute/fades, timeline-aligned mixing, styled ASS captions, authenticated Mini App controls, FFmpeg integration coverage; latest CI `51165709045`: 107 tests passed and Mini App production build passed. Fadehost ASS/libass and live Phase 6 render compatibility remain unverified. |
-| 7 | AI Editing Brain | Instruction interpretation, bounded media analysis, creative planning, and reviewable edit proposals. | ✅ Complete on separate branch `feature/ai-editing-brain` (not merged into this branch). |
+| 7 | AI Editing Brain | Instruction interpretation, bounded media analysis, creative planning, reviewable proposals, and applying generated edits to the renderable timeline. | 🟡 Integration in progress — `/ai` now saves an editable timeline revision on `fix/ai-to-render-integration`; end-to-end CI and hosted verification are still pending. |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Effects, color grading, keyframes, and richer creative tools. | ⚪ Not started |
 | 10 | Optimization & Release | Render reuse, resource monitoring, quality checks, recovery, security, testing, and release readiness. | ⚪ Not started |
@@ -98,6 +98,12 @@ GitHub Actions on `feature/audio-captions` passed the Mini App production build 
 ### Phase 6 acceptance result
 
 The scoped Phase 6 implementation is complete on `feature/audio-captions`. CI run `51165709045` passed 107 Python tests and the Mini App production build. The automated suite exercises real FFmpeg audio mixing and timed caption rendering, and verifies caption background-box styling and ASS escaping. This closes the implementation milestone; it does not certify Fadehost's FFmpeg/libass build or a live hosted render.
+
+### Phase 7 integration status
+
+The `/ai <instruction>` handler now calls the explicitly approved zero-cost text-provider router when a provider is configured, and falls back to the deterministic local interpreter when no eligible provider is available or the provider fails. It passes only coarse technical metadata (media kind, duration, dimensions, and audio presence); it does not upload media bytes or filenames to the text model. The resulting plan is validated against the active project's media, saved as a timeline revision, and therefore becomes the timeline consumed by `/render`.
+
+This closes the previous preview-only gap, but it is not yet full visual AI editing: the current planner does not semantically understand video frames, and some creative preferences (such as style-specific effects and captions/transcription) remain intent metadata or warnings rather than rendered operations. Automated CI and a live Fadehost `/ai` → `/render` check are still required before Phase 7 can be called complete.
 
 ### Phase 6 scope
 

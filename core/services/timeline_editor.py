@@ -69,6 +69,37 @@ class TimelineEditor:
         self.database.save_timeline_revision(validated, note=note)
         return validated
 
+    def replace_timeline(
+        self, project_id: UUID, timeline: Timeline, *, note: str = "Replaced timeline"
+    ) -> Timeline:
+        """Validate and persist a complete generated timeline as a revision."""
+        project = self.database.get_project(project_id)
+        if project is None or project.status != ProjectStatus.ACTIVE:
+            raise TimelineEditError("An active project is required")
+        if timeline.project_id != project_id:
+            raise TimelineEditError("Timeline belongs to a different project")
+
+        assets = {asset.id: asset for asset in self.database.list_media_assets(project_id)}
+        expected_kinds = {
+            MediaKind.VIDEO: TrackKind.VIDEO,
+            MediaKind.IMAGE: TrackKind.IMAGE,
+            MediaKind.AUDIO: TrackKind.AUDIO,
+        }
+        for track in timeline.tracks:
+            for clip in track.clips:
+                asset = assets.get(clip.asset_id)
+                if asset is None:
+                    raise TimelineEditError("Timeline references media outside this project")
+                if track.kind != expected_kinds[asset.kind]:
+                    raise TimelineEditError(
+                        f"{asset.kind.value} media must be placed on a "
+                        f"{expected_kinds[asset.kind].value} track"
+                    )
+                if asset.duration_seconds is not None and clip.source_out > asset.duration_seconds + 1e-6:
+                    raise TimelineEditError("Timeline clip exceeds its source media duration")
+
+        return self._save(timeline, note)
+
     def get_timeline(self, project_id: UUID) -> Timeline:
         return self._load(project_id)
 

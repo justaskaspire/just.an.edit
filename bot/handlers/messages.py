@@ -8,10 +8,7 @@ from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
     FSInputFile,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
     Message,
-    WebAppInfo,
 )
 
 from bot.security import is_owner
@@ -48,20 +45,10 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             return
         project = current_project()
         active_line = f"Active project: {project.title}" if project else "No project selected. Use /new <title>."
-        miniapp_url = runtime.settings.miniapp_url
-        reply_markup = None
-        if miniapp_url and miniapp_url.startswith("https://"):
-            reply_markup = InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(
-                    text="Open editor",
-                    web_app=WebAppInfo(url=miniapp_url),
-                )
-            ]])
         await message.answer(
             "Welcome to just.an.edit!\n\n"
             f"{active_line}\n"
             "Use /help to see project commands. Upload media after selecting a project.",
-            reply_markup=reply_markup,
         )
 
     @router.message(Command("help"))

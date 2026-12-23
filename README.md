@@ -4,7 +4,7 @@
 
 **just.an.edit is an autonomous AI video-editing agent**, controlled primarily through Telegram. The user uploads multiple videos (typically 5–10), optionally supplies background music, and describes the desired result. The agent analyzes the actual footage and audio, makes the creative decisions, builds the complete timeline, edits, renders, inspects the result, improves it when worthwhile, and delivers a finished video. The user should not have to manually arrange tracks, cuts, transitions, music, or effects.
 
-The product is **conversation-first and autonomous**: the Telegram bot is the primary way to give creative direction and receive the finished video. The Mini App and timeline are optional inspection and override tools—not prerequisites for editing.
+The product is **Telegram-only, conversation-first, and autonomous**. There is no browser editor or manual timeline UI. The user gives instructions and receives finished edits entirely in Telegram.
 
 ## Product principles
 
@@ -14,7 +14,7 @@ The product is **conversation-first and autonomous**: the Telegram bot is the pr
 - **User instructions take priority:** explicit constraints and corrections override the agent's inferred choices.
 - **Inspect and improve:** examine the actual rendered video and make bounded improvements before delivery.
 - **Free-only operation:** no paid AI APIs, credits, subscriptions, trials, or surprise charges. Optional music and sound sources must be genuinely free and suitable for the intended use.
-- **Optional manual control:** users may inspect or override the timeline, but are not expected to operate it.
+- **No separate editor UI:** all user interaction happens in Telegram; the backend handles planning, timeline construction, and rendering.
 - **Preserve originals and versions:** never destroy source media or previous completed edits.
 
 ## Intended workflow
@@ -33,7 +33,7 @@ The product is **conversation-first and autonomous**: the Telegram bot is the pr
 ## Planned experience
 
 - Telegram bot for chat-based editing and project actions.
-- Telegram Mini App with a mobile-first preview, media library, multitrack timeline, editing tools, AI assistant, and export controls.
+- Telegram chat commands and natural-language instructions for all project, editing, and delivery interactions.
 - Simple, advanced, and professional editing controls.
 - Multiple projects, folders, duplication, autosave, recovery, and revision history.
 - User-controlled retention of original media and final videos; automatic cleanup of temporary render files.
@@ -42,7 +42,7 @@ The product is **conversation-first and autonomous**: the Telegram bot is the pr
 
 - **Python** for backend and bot application logic.
 - **FFmpeg** as the primary media processing and rendering engine.
-- A structured, editable timeline as the shared source of truth between the AI planner, Mini App, and renderer.
+- A structured, editable timeline as the shared source of truth between the AI planner, project storage, and renderer.
 - Modular, optional AI providers; no provider or paid API has been selected as mandatory.
 - Resource monitoring, job cancellation, recovery, output validation, and safe cleanup.
 
@@ -59,8 +59,8 @@ This is the intended architecture, not a claim that these components have alread
 | 2 | Telegram Integration | Private bot, owner authentication, media intake, and instruction handling. | ✅ Complete — deployed on Fadehost; live /start response verified |
 | 3 | Project Manager | Projects, media assets, folders, autosave, recovery, duplication, and revisions. | ✅ Complete — implementation and 59 tests passed |
 | 4 | Editing Engine | Core FFmpeg operations and a reliable first end-to-end render. | ✅ Complete — FFmpeg, FFprobe, and libx264 verified on Fadehost; user confirmed single-clip and two-clip renders; CI passed |
-| 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, rendering, and Mini App timeline controls. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, authenticated Mini App API, mobile-first timeline UI, touch drag/trim, zoom, frame-aware editing, transition create/delete controls; GitHub Actions passed and user confirmed Mini App loads on Fadehost |
-| 6 | Audio & Captions | Original audio, music/sound-effect tracks, mixing, timed captions, and synchronization. | ✅ Complete — source audio controls, dedicated audio tracks, volume/mute/fades, timeline-aligned mixing, styled ASS captions, authenticated Mini App controls, FFmpeg integration coverage; latest CI `51165709045`: 107 tests passed and Mini App production build passed. Fadehost ASS/libass and live Phase 6 render compatibility remain unverified. |
+| 5 | Timeline System | Multitrack timeline, clip editing, supported transitions, and rendering. | ✅ Complete — timeline models and operations, video/image compositing, constrained dissolves, Telegram timeline commands; GitHub Actions passed |
+| 6 | Audio & Captions | Original audio, music/sound-effect tracks, mixing, timed captions, and synchronization. | ✅ Complete — source audio controls, dedicated audio tracks, volume/mute/fades, timeline-aligned mixing, styled ASS captions, FFmpeg integration coverage; CI run `51165709045` passed 107 Python tests. Fadehost ASS/libass and live Phase 6 render compatibility remain unverified. |
 | 7 | AI Editing Brain | Instruction interpretation, bounded media analysis, creative planning, reviewable proposals, and applying generated edits to the renderable timeline. | 🟡 Integration hardening — `/ai` saves an editable timeline revision; `/render` uses it for video and image-only timelines after the image-only routing fix. Hosted end-to-end verification and deeper visual analysis remain pending. |
 | 8 | Creative Controls | Conversational and professional controls, approval, revisions, and hybrid decisions. | ⚪ Not started |
 | 9 | Advanced Editing | Effects, color grading, keyframes, and richer creative tools. | ⚪ Not started |
@@ -89,20 +89,19 @@ The `feature/timeline-system` branch delivered:
 - Owner-only Telegram timeline editing commands.
 - Timeline-aware FFmpeg rendering using clip source ranges, playback rate, timeline positions, black gaps, ordered video/image compositing, and constrained same-track dissolves.
 - Explicit rejection of unsupported active audio, text, and effect tracks instead of silently ignoring them.
-- An authenticated Telegram Mini App API with server-side `initData` validation and owner-only access.
-- A mobile-first React/TypeScript Mini App with project/media views, video/image tracks, clip selection, touch drag/trim, split/delete, zoom, frame-aware editing, and dissolve creation/deletion controls.
+- Owner-only Telegram timeline commands for inspecting and modifying timeline data.
 
-GitHub Actions verified the Python tests, FFmpeg integration tests, and frontend build on the Phase 5 branch. The user deployed the branch to Fadehost and confirmed that the Mini App loads. The live Fadehost timeline-render path has not been separately confirmed. Audio rendering and captions are intentionally Phase 6 work. Only the currently implemented dissolve layout is supported; broader transition types/layouts remain future work.
+GitHub Actions verified the Python and FFmpeg integration tests on the Phase 5 branch. The live Fadehost timeline-render path has not been separately confirmed. Audio rendering and captions are intentionally Phase 6 work. Only the currently implemented dissolve layout is supported; broader transition types/layouts remain future work.
 
 ### Phase 6 implementation notes
 
-The current `feature/audio-captions` branch implements per-clip audio volume, mute, and fades; source audio preservation; dedicated audio tracks; timeline placement and basic mixing; and audio metadata inspection for Telegram audio uploads. Timed captions are persisted in timeline revisions with start/end times, top/center/bottom placement, font size, text color, and optional outline/background treatment. The authenticated Mini App API supports caption create/update/delete, and the Mini App exposes add/edit/delete controls. The renderer burns captions using a generated ASS subtitle file and the FFmpeg `ass` filter; temporary caption files are removed after rendering.
+The current `feature/audio-captions` branch implements per-clip audio volume, mute, and fades; source audio preservation; dedicated audio tracks; timeline placement and basic mixing; and audio metadata inspection for Telegram audio uploads. Timed captions are persisted in timeline revisions with start/end times, top/center/bottom placement, font size, text color, and optional outline/background treatment. The renderer burns captions using a generated ASS subtitle file and the FFmpeg `ass` filter; temporary caption files are removed after rendering.
 
-GitHub Actions on `feature/audio-captions` passed the Mini App production build and **107 Python tests**, including real FFmpeg audio-mix and caption-render integration tests plus regression coverage for opaque caption backgrounds and safe ASS text escaping. The CI FFmpeg environment supports the ASS filter. This is CI verification, not a live Fadehost deployment test: Fadehost's FFmpeg build must still be checked for ASS/libass and the full Phase 6 render path before deployment readiness can be claimed.
+GitHub Actions on `feature/audio-captions` passed **107 Python tests**, including real FFmpeg audio-mix and caption-render integration tests plus regression coverage for opaque caption backgrounds and safe ASS text escaping. The CI FFmpeg environment supports the ASS filter. This is CI verification, not a live Fadehost deployment test: Fadehost's FFmpeg build must still be checked for ASS/libass and the full Phase 6 render path before deployment readiness can be claimed.
 
 ### Phase 6 acceptance result
 
-The scoped Phase 6 implementation is complete on `feature/audio-captions`. CI run `51165709045` passed 107 Python tests and the Mini App production build. The automated suite exercises real FFmpeg audio mixing and timed caption rendering, and verifies caption background-box styling and ASS escaping. This closes the implementation milestone; it does not certify Fadehost's FFmpeg/libass build or a live hosted render.
+The scoped Phase 6 implementation is complete on `feature/audio-captions`. CI run `51165709045` passed 107 Python tests. The automated suite exercises real FFmpeg audio mixing and timed caption rendering, and verifies caption background-box styling and ASS escaping. This closes the implementation milestone; it does not certify Fadehost's FFmpeg/libass build or a live hosted render.
 
 ### Phase 7 integration status
 
@@ -122,7 +121,7 @@ Implemented audio and caption capabilities on top of the Phase 5 timeline:
 - Keep audio aligned with video timing, trims, and playback duration.
 - Add text/caption and subtitle data with timing and styling.
 - Render captions/subtitles and mix supported audio tracks through controlled FFmpeg filter graphs.
-- Expose usable audio/caption controls through the Telegram bot and Mini App where practical.
+- Expose supported audio/caption operations through Telegram commands where practical.
 - Add tests for audio presence, mixing, timing, fades, caption rendering, and unsupported cases.
 
 Phase 6 remains usable without any AI provider or paid API. Audio and caption edits use deterministic controls and validated timeline data; AI-generated captions or audio decisions are later-phase capabilities.
@@ -137,16 +136,11 @@ A phase is marked complete after its scoped implementation and relevant automate
 
 ## Deployment configuration
 
-The active hosting provider is **Fadehost**. The current Phase 6 working branch is `feature/audio-captions`. The completed Phase 5 baseline remains on `feature/timeline-system`. The Mini App is served by the FastAPI application when the frontend build output exists. Use `python main.py` as the start command and build the frontend with:
-
-```sh
-cd miniapp && npm install --no-package-lock && npm run build
-```
+The active hosting provider is **Fadehost**. The Telegram bot and health API run together in one Python process. Use `python main.py` as the start command; no frontend build is required.
 
 Configure secrets in the hosting dashboard, never in source control:
 
 - `BOT_TOKEN`: Telegram bot token.
 - `OWNER_TELEGRAM_ID`: numeric Telegram user ID authorized to use the bot.
-- `MINIAPP_URL`: public HTTPS Mini App URL used by the bot's Web App button.
 
 Persistent data paths should point to the host's persistent storage area, not the checked-out application source directory. Confirm the actual mount path and limits in the Fadehost dashboard before configuring them.

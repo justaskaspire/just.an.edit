@@ -25,7 +25,7 @@ The user uploads photos, videos, and optional audio, then gives a natural-langua
 | Memory | Advanced creative memory from preferences, corrections, and prior projects |
 | AI infrastructure | Cloud AI only |
 | AI cost | Strictly free; never use paid services or silently incur charges |
-| Interface | Natural conversation plus commands, timeline, settings, and editing controls |
+| Interface | Telegram chat and bot commands only; no Mini App or browser-based editor |
 | Active session | One active project at a time |
 | Upload behavior | Organize and inspect basic metadata, then wait; no creative editing until instructed |
 | After delivery | Keep the project open and editable |
@@ -97,7 +97,7 @@ The user may explicitly request, forbid, or constrain any of these choices; thos
 
 ## 7. Executable timeline contract
 
-The editable timeline is the single source of truth shared by AI planning, project persistence, Mini App, and renderer. AI must emit typed, versioned timeline patches, never shell commands. Validate project and asset ownership, asset existence/type, source ranges, timeline positions, track compatibility, supported operations, frame precision, resource limits, and user-locked settings.
+The editable timeline is the single source of truth shared by AI planning, project persistence, and renderer. AI must emit typed, versioned timeline patches, never shell commands. Validate project and asset ownership, asset existence/type, source ranges, timeline positions, track compatibility, supported operations, frame precision, resource limits, and user-locked settings.
 
 Apply changes transactionally. Save a revision with source revision, brief version, decisions, agent/provider metadata, warnings, and operations. Reject or safely repair invalid plans. Never silently ignore unsupported operations. The renderer must record which planned operations were executed, skipped, or degraded. A feature is not complete because it appears in a plan; it must be implemented and verified in the output.
 
@@ -125,7 +125,7 @@ If all eligible free providers are unavailable, explain the limitation. A reduce
 
 ## 12. Telegram experience, versions, and memory
 
-Telegram is the conversational interface; the Mini App supplies visual review and professional controls. Natural language is primary. Commands support project state, timeline inspection, rendering, cancellation, settings, versions, and help. After delivery, keep the project open. Follow-up instructions create new revisions or versions without overwriting originals or prior completed outputs. Only one project is active at a time; older projects may remain in history and be reopened sequentially.
+Telegram is the only user interface. Natural language is primary, with bot commands for project state, timeline inspection, rendering, cancellation, settings, versions, and help. No browser editor or separate frontend is part of the product. Commands support project state, timeline inspection, rendering, cancellation, settings, versions, and help. After delivery, keep the project open. Follow-up instructions create new revisions or versions without overwriting originals or prior completed outputs. Only one project is active at a time; older projects may remain in history and be reopened sequentially.
 
 ## 13. Failure recovery and host limits
 
@@ -133,7 +133,7 @@ For every failure, capture the exact stage and diagnostics; classify it as input
 
 ## 14. Security and privacy
 
-Enforce owner-only bot and Mini App authorization server-side. Validate Telegram Mini App init data. Keep tokens and provider credentials out of source control and logs. Use generated storage keys and path containment. Treat uploaded media and model outputs as untrusted. Never execute AI-generated shell commands. Make retention/deletion explicit. Disclose external AI data transfers and minimize logged content.
+Enforce owner-only Telegram bot authorization server-side. Keep tokens and provider credentials out of source control and logs. Use generated storage keys and path containment. Treat uploaded media and model outputs as untrusted. Never execute AI-generated shell commands. Make retention/deletion explicit. Disclose external AI data transfers and minimize logged content.
 
 ## 15. End-to-end acceptance criteria
 
@@ -164,7 +164,7 @@ Enforce owner-only bot and Mini App authorization server-side. Validate Telegram
 | 5. Render evidence | Link every planned operation to renderer behavior | Integration tests verify output and report degradation |
 | 6. Quality loop | Inspect actual output and make bounded corrections | Fault-injection and output-inspection tests with hard limits |
 | 7. Memory and versions | Preserve project context and user-approved preferences | Version restore and inspect/edit/delete memory tests |
-| 8. Conversational controls | Make natural language primary with professional controls | Telegram/Mini App end-to-end tests |
+| 8. Conversational controls | Make natural language primary with professional controls | Telegram-only end-to-end tests |
 | 9. Host hardening | Verify Fadehost capabilities and optimize to measured limits | Live multi-asset AI-to-render-to-delivery test with resource measurements |
 
 ## 17. Current implementation reality and prohibited shortcuts

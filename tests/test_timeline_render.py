@@ -512,3 +512,26 @@ def test_ass_caption_writer_applies_real_background_boxes_and_escapes_text(tmp_p
     assert r"\4c&H00563412&" in content
     assert r"Hello \{world\},\Nagain" in content
     assert "Dialogue: 0,0:00:02.50,0:00:04.50,Default," in content
+
+
+
+def test_project_renderer_uses_timeline_when_image_only_clips_exist(workspace):
+    root, database, storage, _, project, library, _ = workspace
+    image = library.add_media(
+        project.id, BytesIO(b"image-bytes"),
+        original_filename="still.png", kind=MediaKind.IMAGE,
+    )
+    editor = TimelineEditor(database)
+    track = editor.create_track(project.id, TrackKind.IMAGE, "Still images")
+    clip = editor.add_clip(
+        project.id, image.id, track.id,
+        timeline_start=0, source_in=0, source_out=1.5,
+    )
+    renderer = ProjectRenderService(database, storage, root / "renders", FakeFFmpeg())
+
+    job, output = renderer.render_project(project, [image])
+
+    assert output.read_bytes() == b"timeline-render"
+    assert job.status == "succeeded"
+    assert job.progress_percent == 100
+    assert clip.id

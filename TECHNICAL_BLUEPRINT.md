@@ -1,9 +1,9 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–6 have implementation milestones on `feature/audio-captions`; the Phase 7 AI brain exists on `feature/ai-editing-brain`; AI-to-render integration is in progress on `fix/ai-to-render-integration`; Phases 8–10 remain  
+**Implementation status:** Phases 1–6 have implementation milestones on `feature/audio-captions`; Phase 7 AI brain and `/ai` → saved timeline integration are on `main`; image-only timeline render routing hardening is in progress on `fix/ai-render-image-only-and-status`; Phases 8–10 remain  
 **Repository:** `justaskaspire/just.an.edit`  
-**Current integration branch:** `fix/ai-to-render-integration` (open draft PR #6; not merged or deployed)
+**Current integration branch:** `fix/ai-render-image-only-and-status` (image-only timeline routing fix; not merged or deployed)
 
 This document records the decisions made for the first version of just.an.edit. It describes the intended product, not features that already exist.
 
@@ -88,7 +88,7 @@ The system must distinguish detected facts from AI interpretations. It must not 
 
 ## 4. Timeline and project model
 
-The timeline is the shared source of truth for the Mini App, AI planner, and renderer. AI output must be converted into validated timeline data before execution. On `fix/ai-to-render-integration`, the `/ai` handler saves the generated timeline through the timeline editor as a revision; `/render` then uses the persisted timeline when it contains video clips. This integration is still awaiting CI and live-host verification.
+The timeline is the shared source of truth for the Mini App, AI planner, and renderer. AI output must be converted into validated timeline data before execution. On `fix/ai-to-render-integration`, the `/ai` handler saves the generated timeline through the timeline editor as a revision; `/render` then uses the persisted timeline when it contains visible video or image clips. This integration is still awaiting CI and live-host verification.
 
 ### Conceptual track types
 
@@ -287,23 +287,22 @@ just.an.edit/
 4. **Editing Engine:** core FFmpeg operations and a reliable first end-to-end render.
 5. **Timeline System:** multitrack data model, editing operations, transitions, and dependency tracking.
 6. **Audio & Captions:** music, source audio, mixing, captions, subtitles, and synchronization.
-7. **AI Editing Brain:** staged media analysis, instruction interpretation, creative planning, timeline generation, and validated application of generated edits to the renderable project timeline. Core AI modules exist on `feature/ai-editing-brain`; production `/ai` → saved timeline → `/render` integration is being fixed on `fix/ai-to-render-integration`.
+7. **AI Editing Brain:** staged media analysis, instruction interpretation, creative planning, timeline generation, and validated application of generated edits to the renderable project timeline. Core AI modules exist on `feature/ai-editing-brain`; production `/ai` → saved timeline → `/render` integration is being fixed on `main`.
 8. **Creative Controls:** conversational and professional editing controls, storyboard approval, draft previews, and revisions.
 9. **Advanced Editing:** effects, color grading, keyframes, and richer creative tools.
 10. **Optimization & Release:** render reuse, resource monitoring, quality checks, cleanup, recovery, security, tests, and deployment readiness.
 
 ### Phase 7 integration checkpoint — 2026-12-23
 
-**Branch:** `fix/ai-to-render-integration`  
-**Pull request:** #6 — open draft, not merged  
-**Latest checkpoint commit:** `d61ee9d047172516b434ae3d806f41c2adf2fc44`
+**Merged integration:** PR #6 is merged to `main` (merge commit `f1056ccd`). GitHub Actions main workflow run `51272733310` completed successfully.  
+**Current hardening branch:** `fix/ai-render-image-only-and-status` — image-only timeline routing fix; not merged or deployed.
 
-The previous production gap was that `/ai` created a preview-only plan and did not persist it as the project's active timeline. The integration branch changes this behavior:
+The previous production gap was that `/ai` created a preview-only plan and did not persist it as the project's active timeline. The merged integration changes this behavior:
 
 - `/ai` invokes the structured AI editing brain through the configured provider path; it falls back to the deterministic local instruction interpreter when an eligible provider is unavailable or fails.
 - Only coarse technical metadata (media kind, duration, dimensions, and audio presence) is supplied to the text-planning path. Media bytes and filenames are not included in that metadata payload.
 - The generated timeline is validated against the active project's media and track kinds, then saved as a timeline revision.
-- `/render` can consume that persisted timeline through the existing timeline-render route when the timeline contains video clips.
+- `/render` can consume that persisted timeline through the existing timeline-render route when the timeline contains visible video or image clips.
 - Regression tests were added for saving the generated timeline and rejecting a timeline associated with another project.
 
 **Known limitations — do not describe Phase 7 as fully complete yet:**
@@ -311,7 +310,7 @@ The previous production gap was that `/ai` created a preview-only plan and did n
 - This is not semantic visual understanding of the footage. The planner uses the instruction and technical metadata; it does not yet reliably identify scene meaning, objects, people, or story moments from frames.
 - A generated timeline is applied automatically by `/ai`; a separate user approval/draft-preview workflow remains a product requirement for a later phase.
 - Intent such as captions, visual style, and music must not be described as rendered unless the timeline and renderer actually implement those operations.
-- GitHub Actions has not yet reported a workflow run for this checkpoint. Tests have been added but have not been verified as passing in CI.
+- The merged integration's main CI workflow run `51272733310` completed successfully. The new image-only routing regression test is awaiting CI on the current hardening branch.
 - The complete `/ai` → `/timeline` → `/render` flow has not yet been verified on Fadehost.
 
 **Exit criteria:** CI passes; the integration is reviewed; a test project with multiple supported media assets produces a persisted timeline; `/render` demonstrably renders that exact timeline; provider failure correctly falls back without enabling paid services; and Fadehost verification succeeds. Do not merge or deploy until explicitly authorized.

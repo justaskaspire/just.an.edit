@@ -52,7 +52,7 @@ class PlanningWarning(BaseModel):
 
 
 class EditingPlan(BaseModel):
-    """Reviewable draft. It is not saved or rendered automatically."""
+    """Generated plan; the /ai handler validates and saves its timeline revision."""
 
     project_id: UUID
     intent: EditingIntent

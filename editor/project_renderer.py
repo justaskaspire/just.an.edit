@@ -1,4 +1,4 @@
-"""Select timeline rendering when a project has an edited timeline.
+"""Select timeline rendering when a project has visible video or image timeline clips.
 
 Projects with no timeline clips retain the Phase 4 upload-order fallback, so
 existing projects continue to render while the new timeline workflow is adopted.
@@ -13,7 +13,7 @@ from editor.timeline_render import TimelineRenderService
 
 
 class ProjectRenderService:
-    """Route edited projects through timeline rendering, otherwise use Phase 4."""
+    """Route projects with visible video/image clips through timeline rendering, otherwise use Phase 4."""
 
     def __init__(
         self,
@@ -30,13 +30,14 @@ class ProjectRenderService:
 
     def render_project(self, project: Project, assets: list[MediaAsset]):
         timeline = self.database.get_timeline(project.id)
-        has_video_clips = bool(
+        has_renderable_visual_clips = bool(
             timeline and any(
-                track.kind == TrackKind.VIDEO and track.clips
+                track.kind in {TrackKind.VIDEO, TrackKind.IMAGE}
+                and not track.hidden and not track.muted and track.clips
                 for track in timeline.tracks
             )
         )
-        if has_video_clips:
+        if has_renderable_visual_clips:
             # Share the same process-local lock as the legacy renderer: only one
             # CPU-heavy render may run at a time in this application process.
             with self._legacy._lock:

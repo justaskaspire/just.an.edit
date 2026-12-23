@@ -85,7 +85,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/timeline — inspect the active timeline\n"
             "/timeline add|move|trim|split|remove ... — edit clips\n"
             "/timeline transition <from_id> <to_id> <kind> <seconds> — add transition\n"
-            "/ai <instruction> — preview an AI-generated editing plan\n"
+            "/ai <instruction> — generate and save an editable AI timeline\n"
             "/render — render all videos in the active project\n"
             "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"

@@ -145,7 +145,6 @@ class DirectorBrain:
             intent,
             visual_analysis=visual_analysis,
         )
-        warnings.extend(creative.warnings)
         assumptions = [
             "Shot ranges are selected from locally detected scene boundaries; a boundary is not semantic scene understanding.",
         ]

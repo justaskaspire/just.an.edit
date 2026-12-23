@@ -202,3 +202,56 @@ def test_director_rejects_empty_or_invalid_shot_plan():
             creative=creative,
             frame_rate=30,
         )
+
+
+def test_director_orchestration_accepts_string_enum_values(monkeypatch):
+    import asyncio
+
+    import ai.director as director_module
+    from ai.director import DirectorBrain
+    from ai.models import EditingIntent
+    from ai.storyboard import AssetStoryboard, StoryboardScene
+    from core.config import Settings
+
+    project_id = uuid4()
+    video = make_asset(project_id, "source.mp4", duration=2.0)
+    intent = EditingIntent(original_instruction="Make a short video")
+
+    async def fake_interpret(self, **kwargs):
+        return intent, "test-text-provider"
+
+    monkeypatch.setattr(
+        director_module.AIEditingBrain, "interpret", fake_interpret
+    )
+    storyboard = AssetStoryboard(
+        asset_id=video.id,
+        filename=video.original_filename,
+        duration_seconds=2.0,
+        detected_boundaries=0,
+        scenes=[StoryboardScene(
+            index=1,
+            start_seconds=0.0,
+            end_seconds=2.0,
+            keyframe_seconds=1.0,
+        )],
+        note="Test storyboard.",
+    )
+    monkeypatch.setattr(
+        DirectorBrain,
+        "_build_storyboards",
+        lambda self, storage, assets, project_id: ([storyboard], []),
+    )
+
+    result = asyncio.run(DirectorBrain().direct(
+        settings=Settings(),
+        storage=object(),
+        project_id=project_id,
+        assets=[video],
+        instruction="Make a short video",
+        frame_rate=30,
+    ))
+
+    assert result.text_provider == "test-text-provider"
+    assert len(result.plan.timeline.tracks[0].clips) == 1
+    assert result.visual_provider is None
+    assert result.visual_frame_count == 0

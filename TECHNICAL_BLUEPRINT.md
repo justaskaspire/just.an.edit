@@ -1,9 +1,9 @@
 # just.an.edit — Technical Blueprint
 
 **Document status:** Product and architecture direction  
-**Implementation status:** Phases 1–6 complete on `feature/audio-captions`; Phase 7 implementation is complete on the separate `feature/ai-editing-brain` branch; Phases 8–10 remain  
+**Implementation status:** Phases 1–6 have implementation milestones on `feature/audio-captions`; the Phase 7 AI brain exists on `feature/ai-editing-brain`; AI-to-render integration is in progress on `fix/ai-to-render-integration`; Phases 8–10 remain  
 **Repository:** `justaskaspire/just.an.edit`  
-**Current working branch:** `feature/audio-captions`
+**Current integration branch:** `fix/ai-to-render-integration` (open draft PR #6; not merged or deployed)
 
 This document records the decisions made for the first version of just.an.edit. It describes the intended product, not features that already exist.
 
@@ -44,9 +44,9 @@ The editor must follow the user's creative direction. AI should make routine dec
 3. **Basic intake analysis.** Extract technical metadata such as duration, dimensions, frame rate, streams, and basic scene information where feasible.
 4. **Describe the edit.** The user can chat naturally or specify precise parameters.
 5. **Creative analysis.** Analyze relevant visual and audio content more deeply for the requested edit.
-6. **Plan.** Generate a storyboard and structured editable timeline.
-7. **Review.** The user can approve the plan or request changes.
-8. **Draft preview.** Render a review copy to check pacing, scene order, audio, captions, and visual treatment.
+6. **Plan.** Generate an editable timeline from the instruction and available analysis. The current integration branch connects `/ai` to the provider-backed planner with a deterministic local fallback, then validates and saves the generated timeline as a project revision.
+7. **Inspect and revise.** The user can inspect the saved timeline with `/timeline` and revise it. A fully interactive approval/revision flow is still part of the later Creative Controls phase.
+8. **Render.** `/render` consumes the persisted timeline. A dedicated draft-preview and approval workflow is still planned; saving an AI-generated timeline is not the same as semantic visual understanding or final user approval.
 9. **Revise.** Apply changes to the timeline and preserve revision history.
 10. **Final render and checks.** Render the approved edit, validate the output, and send it in Telegram when platform limits allow.
 
@@ -88,7 +88,7 @@ The system must distinguish detected facts from AI interpretations. It must not 
 
 ## 4. Timeline and project model
 
-The timeline is the shared source of truth for the Mini App, AI planner, and renderer. AI output must be converted into validated timeline data before execution.
+The timeline is the shared source of truth for the Mini App, AI planner, and renderer. AI output must be converted into validated timeline data before execution. On `fix/ai-to-render-integration`, the `/ai` handler saves the generated timeline through the timeline editor as a revision; `/render` then uses the persisted timeline when it contains video clips. This integration is still awaiting CI and live-host verification.
 
 ### Conceptual track types
 
@@ -287,10 +287,34 @@ just.an.edit/
 4. **Editing Engine:** core FFmpeg operations and a reliable first end-to-end render.
 5. **Timeline System:** multitrack data model, editing operations, transitions, and dependency tracking.
 6. **Audio & Captions:** music, source audio, mixing, captions, subtitles, and synchronization.
-7. **AI Editing Brain:** staged media analysis, instruction interpretation, creative planning, and timeline generation.
+7. **AI Editing Brain:** staged media analysis, instruction interpretation, creative planning, timeline generation, and validated application of generated edits to the renderable project timeline. Core AI modules exist on `feature/ai-editing-brain`; production `/ai` → saved timeline → `/render` integration is being fixed on `fix/ai-to-render-integration`.
 8. **Creative Controls:** conversational and professional editing controls, storyboard approval, draft previews, and revisions.
 9. **Advanced Editing:** effects, color grading, keyframes, and richer creative tools.
 10. **Optimization & Release:** render reuse, resource monitoring, quality checks, cleanup, recovery, security, tests, and deployment readiness.
+
+### Phase 7 integration checkpoint — 2026-12-23
+
+**Branch:** `fix/ai-to-render-integration`  
+**Pull request:** #6 — open draft, not merged  
+**Latest checkpoint commit:** `d61ee9d047172516b434ae3d806f41c2adf2fc44`
+
+The previous production gap was that `/ai` created a preview-only plan and did not persist it as the project's active timeline. The integration branch changes this behavior:
+
+- `/ai` invokes the structured AI editing brain through the configured provider path; it falls back to the deterministic local instruction interpreter when an eligible provider is unavailable or fails.
+- Only coarse technical metadata (media kind, duration, dimensions, and audio presence) is supplied to the text-planning path. Media bytes and filenames are not included in that metadata payload.
+- The generated timeline is validated against the active project's media and track kinds, then saved as a timeline revision.
+- `/render` can consume that persisted timeline through the existing timeline-render route when the timeline contains video clips.
+- Regression tests were added for saving the generated timeline and rejecting a timeline associated with another project.
+
+**Known limitations — do not describe Phase 7 as fully complete yet:**
+
+- This is not semantic visual understanding of the footage. The planner uses the instruction and technical metadata; it does not yet reliably identify scene meaning, objects, people, or story moments from frames.
+- A generated timeline is applied automatically by `/ai`; a separate user approval/draft-preview workflow remains a product requirement for a later phase.
+- Intent such as captions, visual style, and music must not be described as rendered unless the timeline and renderer actually implement those operations.
+- GitHub Actions has not yet reported a workflow run for this checkpoint. Tests have been added but have not been verified as passing in CI.
+- The complete `/ai` → `/timeline` → `/render` flow has not yet been verified on Fadehost.
+
+**Exit criteria:** CI passes; the integration is reviewed; a test project with multiple supported media assets produces a persisted timeline; `/render` demonstrably renders that exact timeline; provider failure correctly falls back without enabling paid services; and Fadehost verification succeeds. Do not merge or deploy until explicitly authorized.
 
 ### Phase 6 acceptance result
 

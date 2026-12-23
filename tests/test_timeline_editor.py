@@ -364,3 +364,36 @@ def test_add_clip_rejects_finite_values_that_overflow_frame_snapping(workspace):
             project.id, video.id, track.id,
             timeline_start=1e308, source_in=0, source_out=5,
         )
+
+def test_replace_timeline_persists_generated_edit_as_active_revision(workspace):
+    from ai.instruction_interpreter import InstructionInterpreter
+    from ai.timeline_generator import TimelineGenerator
+
+    database, _, editor, project, video, _ = workspace
+    intent = InstructionInterpreter().interpret("Make a 5 second cinematic video")
+    plan = TimelineGenerator().generate(
+        project.id, [video], intent, frame_rate=30
+    )
+
+    saved = editor.replace_timeline(
+        project.id, plan.timeline, note="Applied AI-generated edit"
+    )
+
+    active = database.get_timeline(project.id)
+    assert active is not None
+    assert active.model_dump(mode="json") == saved.model_dump(mode="json")
+    assert active.tracks[0].clips[0].asset_id == video.id
+    assert database.list_revisions(project.id)[-1].note == "Applied AI-generated edit"
+
+
+def test_replace_timeline_rejects_assets_from_another_project(workspace):
+    from ai.instruction_interpreter import InstructionInterpreter
+    from ai.timeline_generator import TimelineGenerator
+
+    _, _, editor, project, video, _ = workspace
+    intent = InstructionInterpreter().interpret("Make a video")
+    plan = TimelineGenerator().generate(project.id, [video], intent)
+    foreign_timeline = plan.timeline.model_copy(update={"project_id": uuid4()})
+
+    with pytest.raises(TimelineEditError, match="different project"):
+        editor.replace_timeline(project.id, foreign_timeline)

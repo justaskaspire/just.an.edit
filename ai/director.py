@@ -69,7 +69,7 @@ class DirectorBrain:
         metadata = [
             {
                 "index": index,
-                "kind": asset.kind.value,
+                "kind": getattr(asset.kind, "value", str(asset.kind)),
                 "duration_seconds": asset.duration_seconds,
                 "width": asset.width,
                 "height": asset.height,

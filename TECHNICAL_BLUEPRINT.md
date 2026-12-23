@@ -297,10 +297,11 @@ The Director branch adds:
 - Default `/ai` does not upload frames. Local scene boundaries are not semantic visual understanding.
 - `/ai --visual` sends at most six small JPEG frames, not every frame or full video. The vision provider may be unavailable or rate-limited even on a free route.
 - The first supplied audio file is selected without reliably distinguishing music from speech or effects.
-- Captions/transcription, free music sourcing, style-specific effects, full motion understanding, quality inspection of the rendered result, bounded correction, and persistent creative memory remain incomplete.
+- Captions/transcription, free music sourcing, style-specific effects, full motion understanding, creative evaluation of the rendered result, bounded correction/rerender, and persistent creative memory remain incomplete.
+- An additional post-render FFprobe check now reports output dimensions, frame rate, codec, duration drift against the planned timeline, and missing planned audio. This is a technical integrity/conformance check only; it does not assess story, pacing, image quality, or brief satisfaction, and it does not automatically rerender.
 - CI and live Fadehost end-to-end rendering/delivery for this branch are not yet verified.
 
-**Exit criteria:** CI passes; tests cover shot-to-timeline conversion, transition overlap, image/video track behavior, and audio defaults; then verify `/ai` → saved revision → render → Telegram delivery on Fadehost before claiming Phase 7 complete. Do not merge or deploy until explicitly authorized.
+**Exit criteria:** CI passes; tests cover shot-to-timeline conversion, transition overlap, image/video track behavior, audio defaults, and post-render technical inspection; then verify `/ai` → saved revision → render → technical check → Telegram delivery on Fadehost before claiming Phase 7 complete. Creative output evaluation and bounded correction remain later work. Do not merge or deploy until explicitly authorized.
 
 ### Phase 6 acceptance result
 

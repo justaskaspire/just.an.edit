@@ -2,16 +2,13 @@
 
 import asyncio
 import logging
-from pathlib import Path
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
 from aiogram import Bot
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from api.routes.health import router as health_router
-from api.routes.miniapp import router as miniapp_router
 from bot.dispatcher import create_dispatcher
 from core.config import Settings, get_settings
 from core.runtime import Runtime
@@ -86,10 +83,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.include_router(health_router)
-    application.include_router(miniapp_router)
-    miniapp_dist = Path(__file__).resolve().parents[1] / "miniapp" / "dist"
-    if miniapp_dist.is_dir():
-        application.mount("/", StaticFiles(directory=miniapp_dist, html=True), name="miniapp")
     return application
 
 

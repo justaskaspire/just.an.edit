@@ -2,30 +2,33 @@
 
 > **Product vision:** See [AUTONOMOUS_EDITOR_MASTER_VISION.md](AUTONOMOUS_EDITOR_MASTER_VISION.md) for the confirmed target behavior, architecture, strict-free AI policy, acceptance criteria, and implementation roadmap. The vision is a target specification, not a claim that all capabilities are implemented.
 
-**just.an.edit** is a personal, AI-assisted video editor controlled through Telegram. It is designed for users who want to describe a creative vision in natural language, use precise editing controls when needed, review an editable timeline, and refine the result until it matches their intent.
+**just.an.edit is an autonomous AI video-editing agent**, controlled primarily through Telegram. The user uploads multiple videos (typically 5–10), optionally supplies background music, and describes the desired result. The agent analyzes the actual footage and audio, makes the creative decisions, builds the complete timeline, edits, renders, inspects the result, improves it when worthwhile, and delivers a finished video. The user should not have to manually arrange tracks, cuts, transitions, music, or effects.
 
-The product is **mobile-first**: its visual editing workspace is a Telegram Mini App, with the Telegram bot providing conversation, project commands, previews, and final video delivery.
+The product is **conversation-first and autonomous**: the Telegram bot is the primary way to give creative direction and receive the finished video. The Mini App and timeline are optional inspection and override tools—not prerequisites for editing.
 
 ## Product principles
 
-- **Your creative direction comes first:** the AI interprets and executes your instructions rather than imposing a fixed editing style.
-- **Universal editing:** support different video styles and purposes, guided by each project's instructions.
-- **Hybrid control:** AI creates a first edit; you can inspect and change any part of it.
-- **Two ways to communicate:** natural conversation and precise professional controls.
-- **Review before final export:** inspect a storyboard and draft preview before requesting the final render.
-- **Resource-aware rendering:** reuse compatible work where possible, while recognizing that some changes require a larger or complete rerender.
-- **Privacy-conscious storage:** retain project information, automatically clean temporary files, and give the user control over original media and final outputs.
+- **Autonomy by default:** the agent makes all routine creative and technical editing decisions; manual timeline construction is never required.
+- **Unspecified does not mean omitted:** when the user does not mention music, sound effects, transitions, captions, pacing, clip order, color, or framing, the agent decides what best serves the brief and adds it when appropriate.
+- **Director, not button-pusher:** understand the footage and the user's intention, then create a coherent edit independently.
+- **User instructions take priority:** explicit constraints and corrections override the agent's inferred choices.
+- **Inspect and improve:** examine the actual rendered video and make bounded improvements before delivery.
+- **Free-only operation:** no paid AI APIs, credits, subscriptions, trials, or surprise charges. Optional music and sound sources must be genuinely free and suitable for the intended use.
+- **Optional manual control:** users may inspect or override the timeline, but are not expected to operate it.
+- **Preserve originals and versions:** never destroy source media or previous completed edits.
 
 ## Intended workflow
 
-1. Create a project and send videos, photos, and optional audio through Telegram.
-2. Automatically collect basic media information.
-3. Describe the desired edit in conversation or use detailed controls.
-4. Run deeper creative analysis when an edit is requested.
-5. Review the AI-generated storyboard and editable multitrack timeline.
-6. Request changes or generate a draft preview.
-7. Approve the result and render the final video.
-8. Run output checks and deliver the video directly in Telegram when Telegram's current limits allow it.
+1. Upload multiple videos (typically 5–10) and optionally provide background music or other audio.
+2. The agent validates and inspects the media, then waits for the user's creative instruction.
+3. The user describes the desired result in natural language.
+4. The Director Brain coordinates real visual, audio, and story analysis and independently chooses the creative approach.
+5. The agent decides whether music, sound effects, transitions, captions, color treatment, reframing, and other techniques would improve the edit—even when the user did not explicitly mention them.
+6. The agent creates and validates the complete multitrack timeline automatically; the user does not manually add tracks, clips, cuts, or transitions.
+7. The renderer executes the edit. The agent inspects the actual rendered output, fixes worthwhile issues, and rerenders within bounded resource limits.
+8. The agent delivers the finished video in Telegram when current platform limits allow it. The user can request changes or alternate versions conversationally.
+
+**Autonomy rule:** Missing detail is a creative decision for the agent, not a reason to stop, ask a checklist of questions, or silently omit a useful element. Ask only when a genuine ambiguity could materially change the user's intended meaning or violate an important constraint. If a genuinely free asset or capability is unavailable, disclose that limitation and continue with the best feasible alternative.
 
 ## Planned experience
 

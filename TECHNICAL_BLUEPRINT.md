@@ -284,7 +284,7 @@ just.an.edit/
 
 The Director branch adds:
 
-- Local FFmpeg scene-boundary detection for video assets and bounded still-image storyboard entries.
+- Local FFmpeg scene-boundary detection for video assets, bounded still-image storyboard entries, and local 1 FPS 64×36 grayscale pixel-change sampling. Pixel-change levels are a weak, uncalibrated pacing hint only; they do not identify actions, subjects, or camera movement.
 - Fair selection of up to six storyboard frames across source assets.
 - Explicit `/ai --visual` consent before any frame is sent to OpenRouter. The vision route must pass the zero-cost model gate and paid billing must be disabled.
 - Integration of `StoryboardVisualAnalysis` with `CreativeDecisionPlanner`, with frame-ID/timestamp validation retained by the planner.
@@ -294,10 +294,10 @@ The Director branch adds:
 
 **Known limitations:**
 
-- Default `/ai` does not upload frames. Local scene boundaries are not semantic visual understanding.
+- Default `/ai` does not upload frames. Local scene boundaries are not semantic visual understanding. Local pixel-change sampling can slightly adjust shot duration when enough samples exist, but it is not action recognition or camera-motion analysis.
 - `/ai --visual` sends at most six small JPEG frames, not every frame or full video. The vision provider may be unavailable or rate-limited even on a free route.
 - The first supplied audio file is selected without reliably distinguishing music from speech or effects.
-- Captions/transcription, free music sourcing, style-specific effects, full motion understanding, creative evaluation of the rendered result, bounded correction/rerender, and persistent creative memory remain incomplete.
+- Captions/transcription, free music sourcing, style-specific effects, semantic action/camera-motion understanding, creative evaluation of the rendered result, bounded correction/rerender, and persistent creative memory remain incomplete.
 - An additional post-render FFprobe check now reports output dimensions, frame rate, codec, duration drift against the planned timeline, and missing planned audio. This is a technical integrity/conformance check only; it does not assess story, pacing, image quality, or brief satisfaction, and it does not automatically rerender.
 - CI and live Fadehost end-to-end rendering/delivery for this branch are not yet verified.
 

@@ -112,9 +112,10 @@ The new `feature/director-brain-execution` branch connects the AI editing path t
 - Without `--visual`, video frames remain on the host. Local scene detection is technical change detection, **not** semantic understanding of people, objects, activities, or story meaning.
 - When a supplied audio file exists and music was not explicitly excluded, the Director places the first audio asset as a background bed at 30% volume with fades. It does not yet classify whether that file is music, speech, or effects.
 - Slow-pace dissolve suggestions become real overlapping timeline transitions. Other shot changes use cuts.
+- After rendering, an additional FFprobe-based check inspects the actual output dimensions, frame rate, codec, duration against the planned timeline, and presence of planned audio. It reports mismatches but does not alter the render.
 - If render fails, the saved timeline remains available for `/render`. Original source files are not overwritten.
 
-**Still not implemented:** free-music sourcing, speech transcription/caption generation, style-specific effects/color grading, deep motion understanding, rendered-output creative inspection, bounded automatic correction, and persistent creative memory. The current visual cloud analysis is limited to six sampled frames and requires the explicit `--visual` flag.
+**Still not implemented:** free-music sourcing, speech transcription/caption generation, style-specific effects/color grading, deep motion understanding, rendered-output creative inspection, bounded automatic correction/rerender, and persistent creative memory. The new output check is technical (FFprobe metadata and timeline/audio conformance), not a judgment of story, pacing, visual quality, or whether the edit matches the brief. The current visual cloud analysis is limited to six sampled frames and requires the explicit `--visual` flag.
 
 This branch depends on the Mini App removal branch `remove/miniapp-telegram-only` (PR #9) and is not merged or deployed. CI and live Fadehost verification must pass before this milestone can be called complete.
 

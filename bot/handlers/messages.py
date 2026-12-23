@@ -15,8 +15,10 @@ from aiogram.types import (
 )
 
 from bot.security import is_owner
+from ai.editor_brain import AIEditingBrain
 from ai.instruction_interpreter import InstructionInterpreter
 from ai.timeline_generator import TimelineGenerator
+from ai.providers.base import AIProviderError
 from core.models import MediaKind, ProjectStatus, TrackKind, TransitionKind
 from core.runtime import Runtime
 
@@ -468,22 +470,52 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
         if not instruction:
             await message.answer("Tell me what edit you want. Example: /ai Make a fast cinematic travel video with music.")
             return
+        assets = runtime.database.list_media_assets(project.id)
+        existing = runtime.timeline_editor.get_timeline(project.id)
+        provider_name = "local deterministic fallback"
         try:
-            intent = InstructionInterpreter().interpret(instruction)
-            assets = runtime.database.list_media_assets(project.id)
-            existing = runtime.timeline_editor.get_timeline(project.id)
+            # Only coarse technical metadata is sent to an explicitly enabled
+            # zero-cost text provider. Filenames and media bytes stay private.
+            metadata = [
+                {
+                    "index": index,
+                    "kind": asset.kind.value,
+                    "duration_seconds": asset.duration_seconds,
+                    "width": asset.width,
+                    "height": asset.height,
+                    "has_audio": asset.has_audio,
+                }
+                for index, asset in enumerate(assets, start=1)
+            ]
+            try:
+                intent, provider_name = await AIEditingBrain().interpret(
+                    settings=runtime.settings,
+                    instruction=instruction,
+                    media_metadata=metadata,
+                )
+            except AIProviderError:
+                # No approved free provider, or a provider failure: keep the
+                # workflow usable without silently enabling paid services.
+                intent = InstructionInterpreter().interpret(instruction)
             plan = TimelineGenerator().generate(
                 project.id, assets, intent, frame_rate=existing.frame_rate
             )
+            # This is the missing production connection: save the generated
+            # editable timeline as the project's active timeline. /render
+            # already routes persisted video clips through TimelineRenderService.
+            runtime.timeline_editor.replace_timeline(
+                project.id, plan.timeline, note="Applied AI-generated edit"
+            )
         except (TypeError, ValueError) as exc:
-            await message.answer(f"I couldn't prepare that plan: {exc}")
+            await message.answer(f"I couldn't prepare or apply that edit: {exc}")
             return
         lines = [
-            "AI editing draft — preview only",
+            "AI edit applied to the project timeline",
             plan.summary,
+            f"Planning: {provider_name}",
             f"Style: {intent.style or 'not specified'}",
             f"Pacing: {intent.pace.value}",
-            f"Music: {'requested' if intent.include_music is True else 'not requested' if intent.include_music is False else 'not specified'}",
+            f"Music: {'added' if intent.include_music is True else 'excluded' if intent.include_music is False else 'not specified'}",
             f"Captions: {'requested' if intent.include_captions is True else 'not requested' if intent.include_captions is False else 'not specified'}",
         ]
         if plan.assumptions:
@@ -492,7 +524,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             lines.extend(["", "Needs attention:", *[f"• {item.message}" for item in plan.warnings]])
         if intent.unresolved_questions:
             lines.extend(["", "Questions:", *[f"• {item}" for item in intent.unresolved_questions]])
-        lines.extend(["", "Nothing was saved or rendered."])
+        lines.extend(["", "The editable timeline was saved. Run /timeline to inspect it, then /render to export it.", "Note: the current planner uses your instruction and technical metadata; it does not yet understand the visual content of frames."])
         await message.answer("\n".join(lines))
 
     @router.message(Command("status"))

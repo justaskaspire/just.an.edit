@@ -5,7 +5,7 @@
 **Document status:** Product and architecture direction  
 **Implementation status:** Phases 1–6 have implementation milestones on `feature/audio-captions`; Mini App removal is proposed in PR #9; Director orchestration and automatic `/ai` rendering are in progress on `feature/director-brain-execution`; Phases 8–10 remain  
 **Repository:** `justaskaspire/just.an.edit`  
-**Current integration branch:** `fix/ai-render-image-only-and-status` (image-only timeline routing fix; not merged or deployed)
+**Current integration branch:** `feature/director-brain-execution` (Director orchestration and automatic render/delivery; depends on PR #9; not merged or deployed)
 
 This document records the decisions made for the first version of just.an.edit. It describes the intended product, not features that already exist.
 

@@ -16,11 +16,11 @@ The user uploads photos, videos, and optional audio, then gives a natural-langua
 
 | Area | Decision |
 |---|---|
-| Editing | Fully autonomous by default |
+| Editing | Fully autonomous by default; no manual timeline construction required |
 | Understanding | Visual, audio, and cross-clip story understanding |
 | Scope | Universal: social, cinematic, travel, music, documentary, advertising, vlog, slideshow, and more |
 | Intelligence | Specialized agents coordinated by one central Director Brain |
-| Creative authority | Behave like a professional film director; interpret intent and make decisions |
+| Creative authority | Behave like a professional film director; interpret intent and make decisions, including unspecified details |
 | Quality | Quality-first; inspect, evaluate, improve, and rerender within limits |
 | Memory | Advanced creative memory from preferences, corrections, and prior projects |
 | AI infrastructure | Cloud AI only |
@@ -66,7 +66,7 @@ Agents are logical responsibilities; separate models or providers are not requir
 | Quality | Inspect rendered output against brief and technical requirements | Evidence-backed quality report |
 | Recovery Controller | Diagnose failures and select safe alternatives | Bounded retry plan and recorded fallback |
 
-The Director Brain is the final coordinator. Explicit user instructions are binding. Routine, reversible choices may be autonomous. Ask one focused question when ambiguity could materially change meaning or remove a likely important moment. Distinguish observed facts, inferred interpretations, and unknowns. Important observations should include asset and timestamp/time range, method, and confidence where available.
+The Director Brain is the final coordinator. Explicit user instructions are binding. Routine, reversible choices should be autonomous by default. Do not ask the user to specify every editing detail. Ask one focused question only when a genuine ambiguity could materially change the user's intended meaning, violate an important constraint, or risk losing something important. Distinguish observed facts, inferred interpretations, and unknowns. Important observations should include asset and timestamp/time range, method, and confidence where available.
 
 ## 5. Real media understanding
 
@@ -81,6 +81,19 @@ If semantic analysis is unavailable, say so. Offer a clearly labelled reduced-ca
 ## 6. Creative direction
 
 The Director Brain may decide clip selection/order, story structure, pacing, cut points, transitions, framing, aspect ratio, speed changes, color treatment, music, sound effects, audio balance, captions, typography, overlays, and effects. Do not add effects merely to demonstrate capability. Every operation needs a reason connected to the brief. Preserve the user's intended meaning and important moments. Explicit instructions outrank inferred preferences.
+
+### Autonomy default: unspecified choices are delegated to the agent
+
+The user should be able to upload approximately 5–10 videos, optionally provide a music track, describe the desired result, and let just.an.edit do the complete edit. The agent—not the user—must select usable moments, decide clip order and cut points, create all tracks, place audio, choose transitions, and configure effects. Manual timeline construction is not part of the required user workflow.
+
+If the user does not mention a creative element, that is **not** an instruction to omit it and **not** a reason to stop and ask. The Director Brain evaluates whether the element would improve this particular edit and makes the decision:
+
+- **Background music:** If the user supplied music, analyze and use it when it fits the brief. If no music was supplied, decide whether music would improve the edit; use a genuinely free, appropriately licensed source only when one is actually available and verified. If no suitable free source is available, continue without it and disclose the limitation rather than blocking the edit.
+- **Sound effects and ambience:** Add only when they support the scene, action, rhythm, or emotional intent. Avoid arbitrary or excessive effects.
+- **Transitions, pacing, clip order, cuts, framing, color, captions, typography, and overlays:** Choose independently according to the footage and brief. Add captions or other elements when useful and appropriate; do not add them merely to fill space.
+- **Audio balance:** Preserve meaningful source sound, mix music and effects appropriately, and avoid clipping or masking important speech.
+
+The user may explicitly request, forbid, or constrain any of these choices; those instructions always override autonomous defaults. The agent should ask only about consequential ambiguity, not routine creative decisions. It must continue with the best feasible free alternative when an optional capability or asset is unavailable, and accurately report any limitation.
 
 ## 7. Executable timeline contract
 

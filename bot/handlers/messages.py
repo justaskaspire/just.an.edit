@@ -69,7 +69,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "/timeline — inspect the active timeline\n"
             "/timeline add|move|trim|split|remove ... — edit clips\n"
             "/timeline transition <from_id> <to_id> <kind> <seconds> — add transition\n"
-            "/ai <instruction> — generate and save an editable AI timeline\n"
+            "/ai <instruction> — direct, render, and deliver an AI edit\n"
             "/render — render all videos in the active project\n"
             "/ffmpeg — check FFmpeg availability\n"
             "/status — check project storage status\n"
@@ -497,7 +497,7 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             "AI Director finished planning",
             plan.summary,
             f"Text planning: {result.text_provider}",
-            f"Visual understanding: {result.visual_provider or 'not used'}",
+            f"Cloud vision: {result.visual_provider or 'not used; local scene detection only'}",
             f"Frames analyzed: {result.visual_frame_count}",
             f"Style intent: {plan.intent.style or 'not specified'}",
             f"Pacing: {plan.intent.pace.value}",

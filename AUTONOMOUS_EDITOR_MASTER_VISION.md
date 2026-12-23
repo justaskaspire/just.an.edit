@@ -169,7 +169,7 @@ Enforce owner-only Telegram bot authorization server-side. Keep tokens and provi
 
 ## 17. Current implementation reality and prohibited shortcuts
 
-The previously inspected repository documentation describes an /ai integration that can save a generated plan as a timeline revision and a renderer that consumes persisted visual timelines. It also explicitly states that the planner currently receives coarse technical metadata and does not semantically understand video frames. Therefore the current Phase 7 milestone is not equivalent to this product vision. The complete /ai to render to delivery flow still requires live-host verification.
+The Director integration branch now performs local scene-boundary analysis, creates shot decisions, builds a validated timeline, and automatically attempts render and Telegram delivery. External semantic frame analysis is explicitly opt-in per request with `/ai --visual`, is limited to six small sampled frames, and is only attempted through a zero-cost-eligible OpenRouter route with paid billing disabled. Without that flag, local scene boundaries must not be described as semantic understanding. The complete flow still requires CI and live-host verification.
 
 Do not equate metadata-only planning with visual understanding, a generated plan with an executed edit, or a successful FFmpeg exit code with creative quality. Do not silently omit requested operations, start creative editing after upload, overwrite originals or prior versions, use paid AI, or run unbounded quality loops. Do not claim completion without tests and relevant deployment evidence.
 

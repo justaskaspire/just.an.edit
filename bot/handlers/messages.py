@@ -499,9 +499,9 @@ def create_message_router(owner_telegram_id: int, runtime: Runtime) -> Router:
             f"Text planning: {result.text_provider}",
             f"Visual understanding: {result.visual_provider or 'not used'}",
             f"Frames analyzed: {result.visual_frame_count}",
-            f"Style: {plan.intent.style or 'director-selected from the brief'}",
+            f"Style intent: {plan.intent.style or 'not specified'}",
             f"Pacing: {plan.intent.pace.value}",
-            f"Music: {'included' if any(track.kind == TrackKind.AUDIO and track.clips for track in plan.timeline.tracks) else 'not included'}",
+            f"Supplied audio bed: {'included' if any(track.kind == TrackKind.AUDIO and track.clips for track in plan.timeline.tracks) else 'not included'}",
         ]
         if result.visual_summary:
             lines.extend(["", "Visual summary:", result.visual_summary])

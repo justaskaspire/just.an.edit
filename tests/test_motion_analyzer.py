@@ -80,3 +80,36 @@ def test_local_motion_analyzer_rejects_symlink(tmp_path):
             link,
             [StoryboardScene(index=1, start_seconds=0, end_seconds=10, keyframe_seconds=5)],
         )
+
+
+def test_motion_evidence_adjusts_pacing_only_with_minimum_sample_count():
+    from uuid import uuid4
+
+    from ai.creative_planner import CreativeDecisionPlanner
+    from ai.models import EditingIntent, Pace
+    from ai.storyboard import AssetStoryboard, StoryboardScene
+
+    asset_id = uuid4()
+    storyboard = AssetStoryboard(
+        asset_id=asset_id,
+        filename="active.mp4",
+        duration_seconds=10.0,
+        detected_boundaries=0,
+        scenes=[StoryboardScene(
+            index=1, start_seconds=0.0, end_seconds=10.0, keyframe_seconds=5.0
+        )],
+        note="Test storyboard.",
+    )
+    plan = CreativeDecisionPlanner().plan(
+        [storyboard],
+        EditingIntent(original_instruction="Make a fast edit", pace=Pace.FAST),
+        motion_activity_by_scene={
+            (asset_id, 1): {"level": "high", "sample_count": 3}
+        },
+    )
+
+    assert len(plan.decisions) == 1
+    assert plan.decisions[0].duration_seconds == 2.25
+    assert plan.decisions[0].motion_activity_level == "high"
+    assert plan.decisions[0].motion_sample_count == 3
+    assert "weak pacing signal only" in plan.decisions[0].rationale

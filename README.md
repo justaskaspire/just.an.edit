@@ -1,5 +1,7 @@
 # just.an.edit
 
+> **Product vision:** See [AUTONOMOUS_EDITOR_MASTER_VISION.md](AUTONOMOUS_EDITOR_MASTER_VISION.md) for the confirmed target behavior, architecture, strict-free AI policy, acceptance criteria, and implementation roadmap. The vision is a target specification, not a claim that all capabilities are implemented.
+
 **just.an.edit** is a personal, AI-assisted video editor controlled through Telegram. It is designed for users who want to describe a creative vision in natural language, use precise editing controls when needed, review an editable timeline, and refine the result until it matches their intent.
 
 The product is **mobile-first**: its visual editing workspace is a Telegram Mini App, with the Telegram bot providing conversation, project commands, previews, and final video delivery.

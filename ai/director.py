@@ -258,12 +258,23 @@ class DirectorBrain:
     def _analyze_motion(self, storage, assets, storyboards):
         """Collect bounded, local-only pixel-change evidence for video scenes."""
         by_id = {asset.id: asset for asset in assets}
-        analyzer = LocalMotionAnalyzer(timeout_seconds=8, max_samples=300)
+        analyzer = LocalMotionAnalyzer(timeout_seconds=5, max_samples=180)
         measurements = {}
         warnings: list[PlanningWarning] = []
-        for storyboard in storyboards:
+        video_storyboards = [
+            storyboard for storyboard in storyboards
+            if by_id.get(storyboard.asset_id) is not None
+            and by_id[storyboard.asset_id].kind == MediaKind.VIDEO
+        ]
+        if len(video_storyboards) > 10:
+            warnings.append(PlanningWarning(
+                code="motion_asset_limit",
+                message="Local visual-activity sampling was limited to the first 10 video assets to keep analysis bounded.",
+            ))
+            video_storyboards = video_storyboards[:10]
+        for storyboard in video_storyboards:
             asset = by_id.get(storyboard.asset_id)
-            if asset is None or asset.kind != MediaKind.VIDEO:
+            if asset is None:
                 continue
             try:
                 path = storage.resolve(asset.storage_key)

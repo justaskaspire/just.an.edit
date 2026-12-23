@@ -46,7 +46,7 @@ The editor must follow the user's creative direction. AI should make routine dec
 5. **Creative analysis.** Analyze relevant visual and audio content more deeply for the requested edit.
 6. **Plan.** Generate an editable timeline from the instruction and available analysis. The current integration branch connects `/ai` to the provider-backed planner with a deterministic local fallback, then validates and saves the generated timeline as a project revision.
 7. **Inspect and revise.** The user can inspect the saved timeline with `/timeline` and revise it. A fully interactive approval/revision flow is still part of the later Creative Controls phase.
-8. **Render.** `/render` consumes the persisted timeline. A dedicated draft-preview and approval workflow is still planned; saving an AI-generated timeline is not the same as semantic visual understanding or final user approval.
+8. **Render and deliver.** The Director branch automatically renders the persisted timeline and attempts Telegram delivery after `/ai`; `/render` remains available for retries. A dedicated draft-preview and approval workflow is still planned.
 9. **Revise.** Apply changes to the timeline and preserve revision history.
 10. **Final render and checks.** Render the approved edit, validate the output, and send it in Telegram when platform limits allow.
 
@@ -264,7 +264,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–6 have implementation milestones complete on `feature/audio-captions`. Phase 7 is complete on the separate `feature/ai-editing-brain` branch; neither feature branch has been merged. Phase 6 CI run `51165709045` passed 107 Python tests, including FFmpeg audio-mix/caption-render integration and caption-style/ASS-escaping regression tests. Fadehost's ASS/libass capability and the live Phase 6 render path remain unverified. The former browser editor has been removed; timeline access is through Telegram commands and internal backend operations.
+**Progress:** Phases 1–6 have implementation milestones on `feature/audio-captions`. Mini App removal is proposed in PR #9. Director orchestration and automatic `/ai` render/delivery are in progress on `feature/director-brain-execution`; neither change set is merged or deployed. Phase 6 CI run `51165709045` passed 107 Python tests. Fadehost's ASS/libass capability and the live Phase 6 render path remain unverified. Telegram is the only intended user interface.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.
@@ -272,7 +272,7 @@ just.an.edit/
 4. **Editing Engine:** core FFmpeg operations and a reliable first end-to-end render.
 5. **Timeline System:** multitrack data model, editing operations, transitions, and dependency tracking.
 6. **Audio & Captions:** music, source audio, mixing, captions, subtitles, and synchronization.
-7. **AI Editing Brain:** staged media analysis, instruction interpretation, creative planning, timeline generation, and validated application of generated edits to the renderable project timeline. Core AI modules exist on `feature/ai-editing-brain`; production `/ai` → saved timeline → `/render` integration is being fixed on `main`.
+7. **AI Editing Brain:** staged local scene analysis, optional consent-gated frame understanding, instruction interpretation, creative shot selection, executable timeline generation, and automatic render/delivery. The integration is in progress on `feature/director-brain-execution`.
 8. **Creative Controls:** conversational and professional editing controls, storyboard approval, draft previews, and revisions.
 9. **Advanced Editing:** effects, color grading, keyframes, and richer creative tools.
 10. **Optimization & Release:** render reuse, resource monitoring, quality checks, cleanup, recovery, security, tests, and deployment readiness.

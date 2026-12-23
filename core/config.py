@@ -16,7 +16,6 @@ class Settings(BaseSettings):
 
     bot_token: str | None = None
     owner_telegram_id: int | None = None
-    miniapp_url: str | None = None
     app_env: str = "development"
     log_level: str = "INFO"
     api_host: str = "0.0.0.0"

@@ -241,6 +241,11 @@ def test_director_orchestration_accepts_string_enum_values(monkeypatch):
         "_build_storyboards",
         lambda self, storage, assets, project_id: ([storyboard], []),
     )
+    monkeypatch.setattr(
+        DirectorBrain,
+        "_analyze_motion",
+        lambda self, storage, assets, storyboards: ({}, []),
+    )
 
     result = asyncio.run(DirectorBrain().direct(
         settings=Settings(),

@@ -299,7 +299,7 @@ The Director branch adds:
 - The first supplied audio file is selected without reliably distinguishing music from speech or effects.
 - Captions/transcription, free music sourcing, style-specific effects, semantic action/camera-motion understanding, creative evaluation of the rendered result, bounded correction/rerender, and persistent creative memory remain incomplete.
 - An additional post-render FFprobe check now reports output dimensions, frame rate, codec, duration drift against the planned timeline, and missing planned audio. This is a technical integrity/conformance check only; it does not assess story, pacing, image quality, or brief satisfaction, and it does not automatically rerender.
-- CI and live Fadehost end-to-end rendering/delivery for this branch are not yet verified.
+- GitHub Actions run `51297643286` passed 333 tests on the Director branch. Live Fadehost end-to-end rendering/delivery remains unverified.
 
 **Exit criteria:** CI passes; tests cover shot-to-timeline conversion, transition overlap, image/video track behavior, audio defaults, and post-render technical inspection; then verify `/ai` → saved revision → render → technical check → Telegram delivery on Fadehost before claiming Phase 7 complete. Creative output evaluation and bounded correction remain later work. Do not merge or deploy until explicitly authorized.
 

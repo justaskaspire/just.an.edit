@@ -26,9 +26,7 @@ The editor must follow the user's creative direction. AI should make routine dec
 | Media analysis | Full creative analysis, performed in stages |
 | Analysis trigger | Hybrid: basic analysis on upload, deeper analysis when editing is requested |
 | Timeline | Editable multitrack timeline |
-| Timeline access | Telegram messages and a visual editor |
-| Visual editor platform | Telegram Mini App |
-| Visual editor design | Mobile-first, touch-friendly |
+| Timeline access | Telegram chat commands and natural-language instructions |
 | AI decision policy | Make reasonable routine decisions; ask about consequential ambiguity |
 | Review flow | Storyboard followed by a draft preview before final render |
 | Rendering strategy | Intelligent reuse where dependencies and technical constraints permit |
@@ -90,7 +88,7 @@ The system must distinguish detected facts from AI interpretations. It must not 
 
 ## 4. Timeline and project model
 
-The timeline is the shared source of truth for the Mini App, AI planner, and renderer. AI output must be converted into validated timeline data before execution. On `fix/ai-to-render-integration`, the `/ai` handler saves the generated timeline through the timeline editor as a revision; `/render` then uses the persisted timeline when it contains visible video or image clips. This integration is still awaiting CI and live-host verification.
+The timeline is the shared source of truth for project persistence, the AI planner, and renderer. AI output must be converted into validated timeline data before execution. On `fix/ai-to-render-integration`, the `/ai` handler saves the generated timeline through the timeline editor as a revision; `/render` then uses the persisted timeline when it contains visible video or image clips. This integration is still awaiting CI and live-host verification.
 
 ### Conceptual track types
 
@@ -125,20 +123,9 @@ The implementation may represent these as typed tracks, clips, and effect nodes 
 - Keep project metadata separate from physical media files.
 - Prevent deletion of a shared asset while another project still references it.
 
-## 5. Telegram Mini App
+## 5. Telegram-only interaction
 
-The visual editor will live inside Telegram and be designed for phone screens first.
-
-### Main areas
-
-1. **Preview:** playback and navigation of the current edit.
-2. **Timeline:** touch-friendly multitrack arrangement, trimming, splitting, and moving clips.
-3. **Media library:** project assets and their availability.
-4. **Editing tools:** transitions, speed, audio, color, text, and effects.
-5. **AI assistant:** conversational instructions and explanations.
-6. **Export:** presets, advanced settings, job progress, and delivery status.
-
-The Mini App is a control and review interface. Heavy media processing happens on the backend, not in the phone browser. The Mini App and Telegram bot must read and update the same project state through an authenticated backend API.
+Telegram is the sole user interface. Users upload media, describe edits, inspect project status, request revisions, cancel jobs, and receive finished videos through chat messages and bot commands. The backend—not a browser interface—owns media analysis, creative direction, timeline construction, rendering, quality checks, and delivery. The timeline remains an internal editable data structure; users are not expected to build or manipulate it manually.
 
 ## 6. Rendering architecture
 
@@ -146,7 +133,7 @@ FFmpeg is the primary execution engine. The AI planner creates a timeline; it do
 
 Conceptual flow:
 
-`Telegram Bot / Mini App → Backend API → Project & Timeline → AI Planner → Validated Render Plan → FFmpeg Job → Quality Checks → Telegram Delivery`
+`Telegram Bot → Backend Services → Project & Timeline → AI Director → Validated Render Plan → FFmpeg Job → Quality Checks → Telegram Delivery`
 
 ### Rendering services
 
@@ -190,7 +177,7 @@ Direct Telegram delivery is the primary user experience. Before rendering or upl
 ### Security requirements
 
 - Restrict bot and project actions to the authorized owner for the personal-use deployment.
-- Validate Telegram Mini App authentication data on the backend; never trust client-provided identity alone.
+- Enforce owner-only Telegram bot authorization on every user-facing command and callback.
 - Keep bot tokens, API keys, and session secrets out of source control and logs.
 - Validate uploaded files and use safe generated paths.
 - Avoid executing AI-generated shell commands. Convert validated timeline operations into controlled FFmpeg arguments or filter graphs.
@@ -212,9 +199,7 @@ The following stack has been approved as the initial implementation direction. I
 |---|---|---|
 | Runtime language | Python 3.12 | Backend and bot application |
 | Telegram bot | aiogram | Asynchronous Telegram Bot API integration |
-| Backend API | FastAPI | Authenticated API shared by the bot and Mini App |
-| Mini App frontend | React + TypeScript | Mobile-first editing interface |
-| Frontend tooling | Vite | Frontend development and production builds |
+| Backend API | FastAPI | Health/status endpoint and shared application lifecycle |
 | Database | SQLite | Initial persistence for projects, timelines, revisions, and render jobs |
 | Media processing | FFmpeg | Controlled media inspection, editing, and rendering |
 | Data validation | Pydantic | Validated configuration, API payloads, and domain data |
@@ -225,7 +210,6 @@ The following stack has been approved as the initial implementation direction. I
 ### Initial architecture
 
 - Run the aiogram bot and FastAPI API within one backend application initially, provided the host supports the required long-running process and HTTP access.
-- Serve the built Mini App frontend as a static web application over HTTPS; confirm the hosting and domain arrangement before implementation.
 - Keep SQLite database files and media storage separate. Store project metadata and timeline state in the database; store uploaded media and render artifacts in managed filesystem locations.
 - Use a sequential render queue initially. Do not add Redis or a heavyweight task queue until measured workload justifies it.
 - Keep AI provider integrations behind interfaces so providers can be added, replaced, or disabled without changing the editing engine.
@@ -233,7 +217,7 @@ The following stack has been approved as the initial implementation direction. I
 
 ### Compatibility gates before deployment
 
-Fadehost is the active deployment host. The user has verified a basic render and FFmpeg/FFprobe/libx264 availability there. Remaining compatibility checks include sustained CPU/RAM usage, persistent media storage across redeploys, background work behavior, inbound HTTPS/API routing, and the ability to serve the Mini App securely. Measure Telegram media transfer constraints separately. Adjust deployment topology or supported render profiles if tests show the host cannot support the intended workload.
+Fadehost is the active deployment host. The user has verified a basic render and FFmpeg/FFprobe/libx264 availability there. Remaining compatibility checks include sustained CPU/RAM usage, persistent media storage across redeploys, background work behavior, inbound HTTPS/API routing, and inbound health/API routing. Measure Telegram media transfer constraints separately. Adjust deployment topology or supported render profiles if tests show the host cannot support the intended workload.
 
 ## 11. Proposed code boundaries
 
@@ -247,7 +231,6 @@ just.an.edit/
 │   └── authentication.py
 ├── api/
 │   └── routes/
-├── miniapp/
 ├── core/
 │   ├── project_manager.py
 │   ├── media_manager.py
@@ -281,7 +264,7 @@ just.an.edit/
 
 ## 12. Ten-phase development roadmap
 
-**Progress:** Phases 1–6 have implementation milestones complete on `feature/audio-captions`. Phase 7 is complete on the separate `feature/ai-editing-brain` branch; neither feature branch has been merged. Phase 6 CI run `51165709045` passed 107 Python tests and the Mini App production build, including FFmpeg audio-mix/caption-render integration and caption-style/ASS-escaping regression tests. Fadehost's ASS/libass capability and the live Phase 6 render path remain unverified. Phase 5's Mini App loads on Fadehost, as confirmed by the user; its separate live timeline-render test remains unverified.
+**Progress:** Phases 1–6 have implementation milestones complete on `feature/audio-captions`. Phase 7 is complete on the separate `feature/ai-editing-brain` branch; neither feature branch has been merged. Phase 6 CI run `51165709045` passed 107 Python tests, including FFmpeg audio-mix/caption-render integration and caption-style/ASS-escaping regression tests. Fadehost's ASS/libass capability and the live Phase 6 render path remain unverified. The former browser editor has been removed; timeline access is through Telegram commands and internal backend operations.
 
 1. **Foundation:** project structure, configuration, dependencies, shared models, and application entry points.
 2. **Telegram Integration:** private bot, owner authentication, media intake, and instruction handling.
@@ -324,11 +307,10 @@ Phase 6 is complete at the implementation and CI-verified level on `feature/audi
 - Source-video audio preservation and per-clip mute, volume, and fades.
 - Dedicated audio tracks for music and sound effects, with timeline placement, playback-rate handling, and basic FFmpeg mixing.
 - Timed captions with position, font size, text color, and optional opaque background boxes.
-- Authenticated Mini App controls for audio settings and caption create/edit/delete.
 - Controlled FFmpeg audio and ASS subtitle filter generation, with temporary ASS cleanup after rendering.
 - Automated API, timeline validation, audio-mix, caption-render, caption-style, and ASS text-escaping coverage.
 
-CI run `51165709045` passed **107 Python tests** and the Mini App production build. The CI environment successfully ran the ASS/libass caption-render integration test. Fadehost's FFmpeg ASS/libass support and a live hosted Phase 6 render have not been verified, so deployment compatibility remains an open check and is not implied by this implementation completion.
+CI run `51165709045` passed **107 Python tests**. The CI environment successfully ran the ASS/libass caption-render integration test. Fadehost's FFmpeg ASS/libass support and a live hosted Phase 6 render have not been verified, so deployment compatibility remains an open check and is not implied by this implementation completion.
 
 ### Milestones
 

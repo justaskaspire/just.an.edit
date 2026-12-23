@@ -17,6 +17,7 @@ from ai.frame_selection import select_balanced_keyframes
 from ai.instruction_interpreter import InstructionInterpreter
 from ai.keyframe_extractor import KeyframeExtractor, KeyframeThumbnail
 from ai.models import EditingIntent, EditingPlan, Pace, PlanningWarning
+from ai.motion_analyzer import LocalMotionAnalyzer, MotionAnalysisError
 from ai.providers.base import AIProviderError
 from ai.providers.free_policy import is_zero_cost_eligible
 from ai.providers.openrouter_vision import OpenRouterVisionProvider
@@ -94,6 +95,11 @@ class DirectorBrain:
         if not storyboards:
             raise ValueError("No usable video or image assets were found for the Director.")
 
+        motion_by_scene, motion_warnings = await asyncio.to_thread(
+            self._analyze_motion, storage, assets, storyboards
+        )
+        warnings.extend(motion_warnings)
+
         visual_analysis = None
         visual_provider = None
         visual_frame_count = 0
@@ -144,9 +150,11 @@ class DirectorBrain:
             storyboards,
             intent,
             visual_analysis=visual_analysis,
+            motion_activity_by_scene=motion_by_scene,
         )
         assumptions = [
             "Shot ranges are selected from locally detected scene boundaries; a boundary is not semantic scene understanding.",
+            "Local pixel-change activity is sampled at 1 FPS and 64×36 resolution as a weak pacing hint; it does not recognize actions, objects, people, or story meaning.",
         ]
         if visual_analysis is not None:
             assumptions.append(
@@ -246,6 +254,37 @@ class DirectorBrain:
                 boundaries,
             ))
         return storyboards, warnings
+
+    def _analyze_motion(self, storage, assets, storyboards):
+        """Collect bounded, local-only pixel-change evidence for video scenes."""
+        by_id = {asset.id: asset for asset in assets}
+        analyzer = LocalMotionAnalyzer(timeout_seconds=8, max_samples=300)
+        measurements = {}
+        warnings: list[PlanningWarning] = []
+        for storyboard in storyboards:
+            asset = by_id.get(storyboard.asset_id)
+            if asset is None or asset.kind != MediaKind.VIDEO:
+                continue
+            try:
+                path = storage.resolve(asset.storage_key)
+                activity = analyzer.analyze(path, storyboard.scenes)
+            except (MotionAnalysisError, OSError, ValueError):
+                warnings.append(PlanningWarning(
+                    code="local_motion_analysis_unavailable",
+                    message=f"Local visual-activity sampling was unavailable for {storyboard.filename}; baseline pacing was retained.",
+                ))
+                continue
+            for scene_index, measurement in activity.items():
+                measurements[(asset.id, scene_index)] = {
+                    "level": measurement.level,
+                    "sample_count": measurement.sample_count,
+                }
+            if len(activity) < len(storyboard.scenes):
+                warnings.append(PlanningWarning(
+                    code="partial_local_motion_coverage",
+                    message=f"Only {len(activity)} of {len(storyboard.scenes)} scenes in {storyboard.filename} had at least three usable one-second pixel-change samples; other scenes keep baseline pacing.",
+                ))
+        return measurements, warnings
 
     def _extract_balanced_frames(self, storage, assets, storyboards) -> list[KeyframeThumbnail]:
         by_id = {asset.id: asset for asset in assets}
